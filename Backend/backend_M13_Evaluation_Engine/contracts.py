@@ -171,6 +171,12 @@ class Rubric(BaseModel):
     #: §32.5 requires the deduction to be transparent, and M04 §6.3 says the
     #: penalty is applied once, HERE.
     hint_penalty: dict[int, float] = Field(default_factory=dict)
+    #: EC-13.10 (2026-12-02): below this score on the concept-bearing
+    #: dimension, the evaluation sends M04 nothing — it is a note the student
+    #: reads, never evidence against them. `push_back` sets it: a student who
+    #: agrees with a deliberately false claim has learned something about
+    #: interviews, not shown a gap in the concept. None: every score is evidence.
+    evidence_floor: int | None = Field(default=None, ge=0, le=4)
     created_at: datetime
     supersedes: UUID | None = None
 

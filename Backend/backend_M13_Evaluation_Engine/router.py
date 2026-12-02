@@ -629,13 +629,27 @@ def rating_queue(
         for r in session.exec(select(HumanRating).where(HumanRating.rater_id == rater_id)).all()
     }
     rows = session.exec(
-        select(store.Evaluation).where(store.Evaluation.superseded_by.is_(None))  # type: ignore[union-attr]
+        select(store.Evaluation)
+        .where(store.Evaluation.superseded_by.is_(None))  # type: ignore[union-attr]
+        .order_by(store.Evaluation.evaluated_at)  # type: ignore[arg-type]
     ).all()
-    queue = [r for r in rows if r.turn_id not in rated][:limit]
+    unrated = [r for r in rows if r.turn_id not in rated]
+    # `remaining` is every turn still to rate, not the page: until 2026-12-02
+    # it was counted after the limit, so it could never say more than 20.
+    queue = unrated[:limit]
     return {
         "rater_id": rater_id,
-        "remaining": len(queue),
-        "items": [{"turn_id": str(r.turn_id), "round_type": r.rubric_version} for r in queue],
+        "remaining": len(unrated),
+        # Each turn's own round type. Until 2026-12-02 this carried the rubric
+        # version under the round type's name, and the Raters page showed it.
+        "items": [
+            {
+                "turn_id": str(r.turn_id),
+                "round_type": r.round_type,
+                "rubric_version": r.rubric_version,
+            }
+            for r in queue
+        ],
         "note": "de-identified rendering is required before a peer rater sees content (AC-13.15)",
     }
 

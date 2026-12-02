@@ -431,6 +431,7 @@ export interface CalibrationStatus {
 export interface RaterQueueItem {
   turn_id: string;
   round_type: string;
+  rubric_version: string;
 }
 
 export interface RaterQueue {

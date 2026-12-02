@@ -1,9 +1,9 @@
 # M13 — TODO · Evaluation Engine
 
 
-> **Completion: 98%** — 20 of 21 functional requirements met, 1 partially. Every requirement has shipped code. The one incomplete: the human-rating queue has no test. The M02 ledger write the 2026-08-28 audit found **built but never sent** has been delivered since 2026-09-23 — `delivery.py`'s sweeper, on `ai_core.outbox`, sends both channels (M04's observations, M02's coverage) on an interval and on every new evaluation. FR-13.21 degrades rather than blocks, because M12 is `required: false`.
+> **Completion: 100%** — 21 of 21 functional requirements met. Every requirement has shipped code and a test: the last partial, the human-rating queue, got behaviour tests on 2026-12-02, which found and fixed two defects (each queued turn was labelled with its rubric version as its round type, and `remaining` counted only the page shown). The M02 ledger write the 2026-08-28 audit found **built but never sent** has been delivered since 2026-09-23 — `delivery.py`'s sweeper, on `ai_core.outbox`, sends both channels (M04's observations, M02's coverage) on an interval and on every new evaluation. FR-13.21 degrades rather than blocks, because M12 is `required: false`.
 >
-> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04: the ledger gap is closed (95% → 98%); re-checked 2026-10-17: unchanged — reviewers can now rate, and the raters' queue still has no test of its own. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04: the ledger gap is closed (95% → 98%); re-checked 2026-10-17: unchanged — reviewers can now rate, and the raters' queue still has no test of its own; re-checked 2026-12-02: the queue has behaviour tests (98% → 100%). One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
 Running list for **M13 Evaluation Engine**.
 Spec: [M13_Evaluation_Engine.md](M13_Evaluation_Engine.md)
@@ -86,6 +86,12 @@ An audit for the demo, against `77ead37`. No code changed.
   subject rather than the body's, and the role reaches nothing else
   (`test_a_reviewer_rates_as_themselves_and_reaches_nothing_else`). The
   raters' queue itself still has no test, so the header's one partial stands.
+- ✅ **The raters' queue, tested for what it does** (2026-12-02, `test_human_ratings.py`, 6 tests):
+  live, unsuperseded turns this rater has not rated; one rater's work empties nobody else's
+  queue; a skip is kept as a skip; scores off the 0–4 scale are refused; a reviewer's queue is
+  their own. Two fixes in `router.py`: items carry their own `round_type` (they carried the
+  rubric version under that name, and the Raters page showed it) plus `rubric_version`, and
+  `remaining` counts every unrated turn rather than the page. Oldest first.
 - ✅ **Platform_Core v0.38.0** (`8188e07`): the rating routes read
   `Role.reviewer`, which the pinned v0.12.0 lacked, so M13 failed to start.
 - ✅ **The bench and rubric pages say what is true** (`e48f167`): the bench
@@ -194,10 +200,16 @@ with real turns. **Closed 2026-09-23:** `delivery.py`'s sweeper delivers it; see
 - **Confirmed live** (2026-10-02, M04's guard on): four evaluations scored from
   M06's outbox; the scored channel reached M02; observations reached M04 and
   moved hashing, time complexity and hashing internals to `emerging`.
-- ⬜ (standing) A `push_back` rubric variant. It unblocks M06's FR-6.20
-  (steelman probes), which stay off everywhere until it exists.
-- ⬜ (standing) `cs_core` and `communication` rubrics. The second would also
-  let M06 score the student's own closing questions (FR-6.21).
+- ✅ **The `push_back` and `closing_questions` rubrics** (2026-12-02), which unblocked M06's
+  FR-6.20 (steelman) and FR-6.21 (scoring the student's closing questions). `push_back` sets
+  the new `Rubric.evidence_floor: 3`: below a correction, an evaluation sends M04 nothing on
+  any route (EC-13.10, "agreeing is a note, not a penalty"; `emit.observations_for`). It is
+  told nothing of what the interviewer said — the reply and the question's reference carry it
+  (M06 AC-6.2 unchanged). `closing_questions` is communication-domain and moves only
+  `concept:closing_questions`, on a package in `fixtures/closing.json` that M06 addresses by
+  `uuid5(FIXTURE_NAMESPACE, "closing_questions")`. `test_push_back_and_closing.py` (11 tests).
+- ⬜ (standing) `cs_core` and `communication` rubrics. (Closing questions have their
+  own rubric since 2026-12-02.)
 
 ### 2026-10-02 — who may ask, and the ledger's new address
 
@@ -254,7 +266,7 @@ _Nothing scouted for this module yet._
 
 ## 2. Next
 
-1. **A test for the human-rating queue** — the last partial requirement.
+1. ✅ ~~A test for the human-rating queue~~ — done 2026-12-02 (see above).
 2. **AC-13.15, de-identification for peer raters** — the gate the human-agreement metric waits on (see 2026-10-13/16 above).
 3. **Walk the §13 acceptance gates** one at a time and write what each needs here.
 4. M19's ledger channel and its backfill, when M19 exists (see `delivery.py`).

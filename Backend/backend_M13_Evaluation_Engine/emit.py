@@ -160,6 +160,12 @@ def observations_for(
 
     bearing_key = rubric.concept_bearing_key
     bearing = by_key.get(bearing_key)
+    if rubric.evidence_floor is not None and (
+        bearing is None or bearing.raw_score < rubric.evidence_floor
+    ):
+        # EC-13.10: under the floor this evaluation is a note, not evidence —
+        # nothing about it reaches M04, on any route.
+        return out
     if bearing is not None:
         technical = {
             cid: w

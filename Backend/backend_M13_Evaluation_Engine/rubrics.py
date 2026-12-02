@@ -98,6 +98,7 @@ def parse_rubric(raw: dict, *, source: str = "<dict>") -> Rubric:
             dimensions=dimensions,
             disqualifiers=disqualifiers,
             hint_penalty=hint_penalty,
+            evidence_floor=raw.get("evidence_floor"),
             created_at=_parse_created(raw.get("created_at")),
         )
     except Exception as exc:
