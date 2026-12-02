@@ -1,0 +1,35 @@
+{
+  "_comment": "M06 FR-6.21 (2026-12-02): the package a student's closing questions are scored against. Not a bank item: M05 has no question for 'do you have any questions for us?', so it lives here and M06 addresses it by the id uuid5(FIXTURE_NAMESPACE, 'closing_questions'). No regression answers yet: they wait on rated real ones.",
+  "cases": [
+    {
+      "label": "closing_questions",
+      "round_type": "closing_questions",
+      "stem": "We're nearly out of time. Do you have any questions for us?",
+      "reference_answer": "One or two questions the interviewers can answer now and the student could not have read elsewhere: about the role, the team, the work, or how success in the first months is judged. Asked one at a time, briefly, ideally building on something said in the interview.",
+      "concepts": {
+        "concept:closing_questions": 1.0
+      },
+      "key_points": [
+        {
+          "id": "kp_asks",
+          "statement": "Asks at least one question rather than declining",
+          "weight": 1.0,
+          "required": true
+        },
+        {
+          "id": "kp_specific",
+          "statement": "Asks something specific to this role, team or work that the job post does not answer",
+          "weight": 1.0,
+          "required": false
+        },
+        {
+          "id": "kp_builds",
+          "statement": "Builds on something said during the interview",
+          "weight": 0.6,
+          "required": false
+        }
+      ]
+    }
+  ],
+  "answers": []
+}

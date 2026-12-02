@@ -1,0 +1,58 @@
+# M13 §6.1 — the questions a student asks at the end (M06 FR-6.21), 2026-12-02.
+#
+# "Do you have any questions for us?" The answer being scored is the student's
+# own questions, at most two, as M06 recorded them. There is no reference
+# answer to compare against; what a panel listens for is whether the questions
+# show the student listened and wants to know something real about the work.
+#
+# Communication-domain, like the behavioural rubric: the concept these
+# questions practise is M04's `concept:closing_questions`, and nothing here can
+# move a technical concept.
+#
+# NEVER scores accent, fluency, grammar, or language choice (EC-13.6). A
+# question about pay, leave or location is not marked down for its subject;
+# only a question the job post already answered is.
+#
+# EVERY ANCHOR DESCRIBES OBSERVABLE BEHAVIOUR, NOT A QUALITY ADJECTIVE (§6.6).
+
+round_type: closing_questions
+version: "1.0.0"
+created_at: "2026-12-02T00:00:00+00:00"
+
+dimensions:
+  - key: substance
+    name: What the questions ask
+    concept_bearing: true          # exactly one per rubric (FR-13.22)
+    concept_domain: communication
+    weight: 0.65
+    description: >
+      Do the questions ask the interviewers something they can answer and the
+      student could not have read elsewhere — about the role, the team, the
+      work, or how this interview went?
+    anchors:
+      0: "No question asked — 'no, I'm good', or the student ends the
+          interview."
+      1: "Only questions the job post or the company's own website already
+          answers ('what does the company do?')."
+      2: "A question about the work, but general enough to ask anyone
+          ('what's the culture like?')."
+      3: "A specific question about the role, the team or the work, that these
+          interviewers can answer now."
+      4: "A specific question that builds on something said in this interview,
+          or asks how success in the role is judged in its first months."
+
+  - key: framing
+    name: How they are asked
+    concept_domain: communication
+    weight: 0.35
+    description: >
+      Are the questions short, clear and asked one at a time, so the panel
+      knows what is being asked?
+    anchors:
+      0: "No question can be made out."
+      1: "Several questions run together, so the panel cannot tell which to
+          answer."
+      2: "One question, but buried in a long preamble."
+      3: "Each question asked on its own, in a sentence or two."
+      4: "Each question asked on its own, with one line of context saying why
+          the student is asking it."

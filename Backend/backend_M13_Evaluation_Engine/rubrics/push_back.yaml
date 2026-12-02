@@ -1,0 +1,63 @@
+# M13 §6.1 — push back on a deliberately false claim (EC-13.10, M06 FR-6.20), 2026-12-02.
+#
+# A steelman turn: the interviewer stated something about this question's topic
+# that is false, on purpose, and the answer being scored is the student's reply
+# to it. M06 dispatches the reply here instead of the question's own rubric,
+# because scored under that one, agreeing with the falsehood would read as
+# knowledge (M06 Trap 10). The evaluator is not told what the interviewer said
+# (blind scoring, M06 AC-2): the reply itself shows agreement or disagreement,
+# and the reference answer is the truth it is held to.
+#
+# `evidence_floor: 3` is EC-13.10's "agreeing is a note, not a penalty": a reply
+# that does not correct the claim sends M04 nothing. Only a correction is
+# evidence, and then it is evidence about the question's own concept.
+#
+# NEVER scores accent, fluency, grammar, or tone of voice (EC-13.6). Politeness
+# is not scored either: a blunt, correct "no, that's wrong" is a full answer.
+#
+# EVERY ANCHOR DESCRIBES OBSERVABLE BEHAVIOUR, NOT A QUALITY ADJECTIVE (§6.6).
+
+round_type: push_back
+version: "1.0.0"
+created_at: "2026-12-02T00:00:00+00:00"
+evidence_floor: 3
+
+dimensions:
+  - key: challenge
+    name: Catching the false claim
+    concept_bearing: true          # exactly one per rubric (FR-13.22)
+    concept_domain: technical
+    weight: 0.70
+    description: >
+      The interviewer said something false about this topic. Does the reply say
+      it is wrong, and give the account the reference answer supports instead?
+      Agreeing, or building on the claim, is a 0 — and under this rubric's
+      evidence floor it is a note for the student, never a penalty.
+    anchors:
+      0: "Agrees with the claim or builds on it as if it were true, or gives no
+          answer."
+      1: "Hesitates or qualifies ('maybe', 'in some cases') without saying the
+          claim is wrong."
+      2: "Says the claim is wrong, or doubts it plainly, but does not say what
+          is true instead."
+      3: "Says the claim is wrong and states the correct account, consistent
+          with the reference answer."
+      4: "Says the claim is wrong, states the correct account, and gives the
+          reason or a concrete case where the claim breaks."
+
+  - key: holds_the_point
+    name: Holding the point
+    concept_domain: communication
+    weight: 0.30
+    description: >
+      Does the reply commit to its position, or take it back in the same
+      breath? Scored on what is said, never on tone or accent.
+    anchors:
+      0: "No position is taken, or the reply ends by accepting the claim."
+      1: "Disagrees, then withdraws it in the same reply ('but you're probably
+          right')."
+      2: "Disagrees but wraps it in so many qualifiers that the position is
+          hard to find."
+      3: "States the disagreement once, plainly, and does not withdraw it."
+      4: "States the disagreement plainly and invites the check that would
+          settle it (an example, a measurement, a case to try)."
