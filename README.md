@@ -7,7 +7,7 @@
 Given an answer, produce a score a human rater would agree with, and prove it by quoting the exact words that earned it. That is the whole module, and it is the entire trust proposition of the product: a confidently fabricated "7.5/10" is worse than no score at all, because it teaches students the wrong things and no placement cell will ever rely on it.
 
 ```bash
-git clone https://github.com/MNEMOS-PREP/Evaluation_Engine
+git clone https://github.com/WePrepare/Evaluation_Engine
 cd Evaluation_Engine/Backend
 python -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"
 .venv/Scripts/python -m pytest          # 134 passed, no network, no API key

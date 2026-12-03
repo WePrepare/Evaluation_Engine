@@ -2,7 +2,7 @@
   "module": "M13",
   "name": "Evaluation Engine",
   "spec": "plan_in_depth/M13_Evaluation_Engine.md",
-  "repo": "https://github.com/MNEMOS-PREP/Evaluation_Engine",
+  "repo": "https://github.com/WePrepare/Evaluation_Engine",
   "owner": "E1",
   "phase": "1",
   "ports": {
@@ -10,7 +10,7 @@
     "frontend": 5213
   },
   "core": {
-    "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
+    "repo": "https://github.com/WePrepare/Platform_Core",
     "version": "v0.10.0"
   },
 
@@ -26,7 +26,7 @@
     {
       "module": "M05",
       "name": "Question Intelligence",
-      "repo": "https://github.com/MNEMOS-PREP/Question_Intelligence",
+      "repo": "https://github.com/WePrepare/Question_Intelligence",
       "reason": "question packages: stem, reference answer, key points, rubric binding, item parameters",
       "on_missing": "Scoring runs against the committed fixture bank instead of the live item bank. Answers are still scored and evidence still verified; grounded items are unavailable and scores are not eligible to move ability estimates.",
       "base_url": "http://127.0.0.1:8105",
@@ -36,7 +36,7 @@
     {
       "module": "M12",
       "name": "Multimodal Analysis Suite",
-      "repo": "https://github.com/MNEMOS-PREP/Multimodal_Suite",
+      "repo": "https://github.com/WePrepare/Multimodal_Suite",
       "reason": "delivery sub-scores per turn, with the disposition that says which may be scored",
       "on_missing": "The delivery section is omitted and says why. It is never scored as zero — a student who was not measured has not performed badly.",
       "base_url": "http://127.0.0.1:8112",
@@ -46,7 +46,7 @@
     {
       "module": "M04",
       "name": "Skill Graph & MNEMOS Memory",
-      "repo": "https://github.com/MNEMOS-PREP/Memory",
+      "repo": "https://github.com/WePrepare/Memory",
       "reason": "receives one observation per (turn, concept) from the concept-bearing dimension, and owns the re-test queue a dispute writes to",
       "on_missing": "Observations queue to an outbox and replay with the same content-hashed id, so a replay cannot double-count. The evaluation, its evidence and the report are unaffected.",
       "base_url": "http://127.0.0.1:8104",
@@ -56,7 +56,7 @@
     {
       "module": "M02",
       "name": "JD Parser & Coverage Planner",
-      "repo": "https://github.com/MNEMOS-PREP/jd-parser-coverage",
+      "repo": "https://github.com/WePrepare/jd-parser-coverage",
       "reason": "receives the `scored` transition for each turn, which is what lets the coverage ledger say a requirement was measured rather than merely asked about",
       "on_missing": "The score queues and is delivered when M02 is back. The evaluation is unaffected; the job-description coverage view shows the question as asked, not yet scored.",
       "base_url": "http://127.0.0.1:8102",

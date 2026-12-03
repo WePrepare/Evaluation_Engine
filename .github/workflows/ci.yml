@@ -28,13 +28,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: Evaluation_Engine
+          persist-credentials: false
       # Beside it: M04's ontology, which this module's concept ids are checked against.
       # Without it that test skips; with it, a change there that breaks this repo fails here.
       - uses: actions/checkout@v4
         with:
-          repository: MNEMOS-PREP/Memory
+          repository: WePrepare/Memory
           ref: main  # not the default branch: some repos default to `todo`, the plan
           path: Memory
+          token: ${{ secrets.WEPREPARE_READ_TOKEN }}
+          persist-credentials: false
+      # Private since 2026-12-02, and a run's own token reads only this repo. A read-only
+      # token (fine-grained, Contents: read; this repo's secret) lets pip and npm fetch
+      # Platform_Core, which both do with git. A sibling checkout passes it as `token`.
+      - name: Read the platform's private repos
+        env:
+          READ_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
+        run: |
+          if [ -z "$READ_TOKEN" ]; then echo "::error::Add the WEPREPARE_READ_TOKEN secret to this repo (Settings > Secrets and variables > Actions)"; exit 1; fi
+          for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+            git config --global --add url."https://x-access-token:${READ_TOKEN}@github.com/".insteadOf "$from"
+          done
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -59,6 +73,19 @@ jobs:
         working-directory: Frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Private since 2026-12-02, and a run's own token reads only this repo. A read-only
+      # token (fine-grained, Contents: read; this repo's secret) lets pip and npm fetch
+      # Platform_Core, which both do with git. A sibling checkout passes it as `token`.
+      - name: Read the platform's private repos
+        env:
+          READ_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
+        run: |
+          if [ -z "$READ_TOKEN" ]; then echo "::error::Add the WEPREPARE_READ_TOKEN secret to this repo (Settings > Secrets and variables > Actions)"; exit 1; fi
+          for from in "https://github.com/" "ssh://git@github.com/" "git@github.com:"; do
+            git config --global --add url."https://x-access-token:${READ_TOKEN}@github.com/".insteadOf "$from"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 24

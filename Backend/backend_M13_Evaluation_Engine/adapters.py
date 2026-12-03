@@ -45,7 +45,7 @@ FIXTURE_DIR = Path(__file__).parent / "fixtures"
 #: module is pinned to v0.6.0, and the header only matters for the provider
 #: behind Cloudflare -- M05 is our own service on the same machine. Bumping the
 #: pin is the identity rollout's job, not this seam's.
-USER_AGENT = "AI-Interviewer-M13/1.0 (+https://github.com/MNEMOS-PREP)"
+USER_AGENT = "AI-Interviewer-M13/1.0 (+https://github.com/WePrepare)"
 
 #: Stable ids for fixture questions, so a case has the same id everywhere.
 FIXTURE_NAMESPACE = UUID("6f9c0b1e-9d2a-5c7b-8e3f-1a2b3c4d5e6f")
