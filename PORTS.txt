@@ -93,6 +93,7 @@ Formula            : backend 8100 + module number, frontend 5200 + module number
   M21   Rovix (the guide and companion)      8121      5221        4      E3
   M22   Follow Your Goal (goal engine)       8122      5222        4      E3
   M23   Immersiveness (presence layer)       8123      5223        3      TBD
+  M24   Student In-Depth Analysis            8124      5224        4      TBD
 
   M20 is the first module past the original nineteen; the formula holds.
   M21 (Rovix, 2026-11-03) follows it: the tour and the news in every page's
@@ -102,6 +103,9 @@ Formula            : backend 8100 + module number, frontend 5200 + module number
   M23 (Immersiveness, the presence layer, 2026-11-14): gaze, attention and
   presence cues for the room, in the browser. No backend in v1: 8123 is
   reserved and 5223 is its standalone demo. Drafted as M22 until 2026-12-03.
+  M24 (Student In-Depth Analysis, 2026-12-03): the Fortnight and Monthly
+  Reports, a 3-page PDF every 2nd and 4th Monday (any day the student picks),
+  read from every module. 8124 is its API; 5224 is reserved, its page is the shell's.
 
 INTERNAL / OPS APPS - 83xx
 -------------------------------------------------------------------------------
