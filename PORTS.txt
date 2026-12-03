@@ -92,12 +92,16 @@ Formula            : backend 8100 + module number, frontend 5200 + module number
   M20   Course Viva (lab & course viva)      8120      5220        3      E3
   M21   Rovix (the guide and companion)      8121      5221        4      E3
   M22   Follow Your Goal (goal engine)       8122      5222        4      E3
+  M23   Immersiveness (presence layer)       8123      5223        3      TBD
 
   M20 is the first module past the original nineteen; the formula holds.
   M21 (Rovix, 2026-11-03) follows it: the tour and the news in every page's
   corner, mounted by the shell like any module.
   M22 (Follow Your Goal, 2026-11-13): a career goal as a competency graph,
   a roadmap and versioned goal interviews; other modules read its Goal Context.
+  M23 (Immersiveness, the presence layer, 2026-11-14): gaze, attention and
+  presence cues for the room, in the browser. No backend in v1: 8123 is
+  reserved and 5223 is its standalone demo. Drafted as M22 until 2026-12-03.
 
 INTERNAL / OPS APPS - 83xx
 -------------------------------------------------------------------------------
