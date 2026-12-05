@@ -78,10 +78,28 @@ export function useModuleStatus() {
   });
 }
 
+/**
+ * `/v1/deps` as M13 answers it: `{module: "M13", dependencies, ...}`.
+ *
+ * Every module serves that path, and only the shell's dev server routes it to
+ * the screen asking. Where that routing is missing (the production build),
+ * another module's bare list arrives: read as M13's, its missing
+ * `evaluation_available` said scoring was off when it was not
+ * (Deployment_Analysis e2e, 2026-12-05). An answer that is not M13's reads as
+ * unknown (null), which every screen here already shows as "not known yet".
+ */
+export function asOwnDeps(payload: unknown): DepsResponse | null {
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const body = payload as Partial<DepsResponse>;
+    if (body.module === "M13" && Array.isArray(body.dependencies)) return body as DepsResponse;
+  }
+  return null;
+}
+
 export function useDeps() {
   return useQuery({
     queryKey: m13Keys.deps,
-    queryFn: () => api.get<DepsResponse>("/v1/deps"),
+    queryFn: async () => asOwnDeps(await api.get<unknown>("/v1/deps")),
     retry: false,
   });
 }
