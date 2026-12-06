@@ -1,0 +1,21 @@
+name: contract gate
+# Fails a PR that breaks the API other modules call (a route removed, a new required input, a response field
+# dropped). The check lives in WePrepare/Deployment_Analysis and judges against the baseline kept there.
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  gate:
+    uses: WePrepare/Deployment_Analysis/.github/workflows/contract-gate.yml@main
+    with:
+      repo_name: Evaluation_Engine
+      target: backend_M13_Evaluation_Engine.app:app
+      pythonpath: Backend
+      install: pip install ./Backend
+      python_version: "3.11"
+    secrets:
+      # Platform_Core (private) is installed from git with the same read-only token as ci.yml.
+      READ_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
+      # A separate token, read-only on WePrepare/Deployment_Analysis only, to fetch the gate and its baseline.
+      DEPLOYMENT_ANALYSIS_TOKEN: ${{ secrets.DEPLOYMENT_ANALYSIS_TOKEN }}
