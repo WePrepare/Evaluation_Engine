@@ -16,6 +16,7 @@
 import { useDrainOutbox, useOutbox, useRequeueOutbox } from "../api";
 import type { ChannelSummary } from "../types";
 import { Btn, Empty, Panel, Pill, Section, SkeletonRows } from "../ui/primitives";
+import { Unavailable } from "./Unavailable";
 
 /** What each destination is, in words a reader of this page can act on. */
 const DESTINATIONS: Record<string, { title: string; what: string }> = {
@@ -53,6 +54,19 @@ function plain(error: string | null | undefined): string | null {
   return null;
 }
 
+/** Errors that read the same in words, counted together. */
+function grouped(errors: { error: string; rows: number }[]): [string, { rows: number; errors: string[] }][] {
+  const out = new Map<string, { rows: number; errors: string[] }>();
+  for (const e of errors) {
+    const key = plain(e.error) ?? e.error;
+    const g = out.get(key) ?? { rows: 0, errors: [] };
+    g.rows += e.rows;
+    g.errors.push(e.error);
+    out.set(key, g);
+  }
+  return [...out.entries()].sort((a, b) => b[1].rows - a[1].rows);
+}
+
 function Reason({ error }: { error: string | null | undefined }) {
   const said = plain(error);
   if (!error) return <>—</>;
@@ -60,7 +74,7 @@ function Reason({ error }: { error: string | null | undefined }) {
   return (
     <details>
       <summary className="cursor-pointer list-none text-ink-soft">{said}</summary>
-      <span className="mt-1 block break-all font-mono text-ink-faint">{error}</span>
+      <span className="mt-1 block whitespace-pre-line break-all font-mono text-ink-faint">{error}</span>
     </details>
   );
 }
@@ -90,12 +104,12 @@ function Channel({ name, data }: { name: string; data: ChannelSummary }) {
 
         {data.errors.length > 0 && (
           <ul className="mt-3 border-t border-line pt-2 text-xs text-ink-soft">
-            {data.errors.map((e) => (
-              <li key={e.error} className="flex gap-2 py-0.5">
+            {grouped(data.errors).map(([said, g]) => (
+              <li key={said} className="flex gap-2 py-0.5">
                 <span className="shrink-0 text-ink" data-numeric>
-                  {e.rows}×
+                  {g.rows}×
                 </span>
-                <Reason error={e.error} />
+                <Reason error={g.errors.join("\n")} />
               </li>
             ))}
           </ul>
@@ -144,6 +158,7 @@ export function OutboxPage() {
   const requeue = useRequeueOutbox();
 
   if (outbox.isLoading) return <SkeletonRows rows={4} />;
+  if (outbox.isError) return <Unavailable title="Outbox" error={outbox.error} onRetry={() => outbox.refetch()} />;
 
   const data = outbox.data;
   const channels = Object.entries(data?.channels ?? {});

@@ -16,7 +16,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { PageHeader } from "@ai/core";
+import { ApiError, PageHeader } from "@ai/core";
 
 import { useEvaluation, useEvidence, useRubric } from "../api";
 import type { TurnEvaluation } from "../types";
@@ -49,10 +49,31 @@ export function TurnPage() {
     );
   }
 
-  if (evaluation.isError || !evaluation.data || !evidence.data) {
+  // 2026-12-10: three cases, not one. "Usually takes about a minute" was said of an
+  // answer from weeks ago that was never going to be marked, and of a service that
+  // was simply not answering.
+  const missing =
+    (evaluation.error instanceof ApiError && evaluation.error.status === 404) || (!evaluation.isError && !evaluation.data);
+  if (evaluation.isError && !missing) {
     return (
-      <Empty title="This answer hasn't been marked yet">
-        <p>Marking usually takes about a minute after an interview ends.</p>
+      <Empty title="How this answer was marked can't be loaded right now">
+        <p>The marking service isn't answering. Your notes still have the interview's own judgement of this answer.</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Btn variant="primary" onClick={() => evaluation.refetch()}>Try again</Btn>
+          <Link to="/answers">
+            <Btn>See your answers</Btn>
+          </Link>
+        </div>
+      </Empty>
+    );
+  }
+  if (missing || !evaluation.data || !evidence.data) {
+    return (
+      <Empty title="There is no marking for this answer">
+        <p>
+          Marking arrives about a minute after an interview ends. If it has been longer than that, this answer wasn't
+          marked, and your notes still have the interview's own judgement of it.
+        </p>
         {devMode && <p className="provenance mt-2">{turnId}</p>}
         <div className="mt-4">
           <Link to="/answers">
