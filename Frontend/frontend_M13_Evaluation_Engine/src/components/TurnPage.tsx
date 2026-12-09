@@ -56,6 +56,8 @@ export function TurnPage() {
     (evaluation.error instanceof ApiError && evaluation.error.status === 404) || (!evaluation.isError && !evaluation.data);
   if (evaluation.isError && !missing) {
     return (
+      <>
+      <PageHeader title="How this answer was marked" />
       <Empty title="How this answer was marked can't be loaded right now">
         <p>The marking service isn't answering. Your notes still have the interview's own judgement of this answer.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -65,10 +67,13 @@ export function TurnPage() {
           </Link>
         </div>
       </Empty>
+      </>
     );
   }
   if (missing || !evaluation.data || !evidence.data) {
     return (
+      <>
+      <PageHeader title="How this answer was marked" />
       <Empty title="There is no marking for this answer">
         <p>
           Marking arrives about a minute after an interview ends. If it has been longer than that, this answer wasn't
@@ -81,6 +86,7 @@ export function TurnPage() {
           </Link>
         </div>
       </Empty>
+      </>
     );
   }
 
