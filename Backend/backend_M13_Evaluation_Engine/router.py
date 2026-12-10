@@ -253,6 +253,21 @@ def create_evaluation(
         own = principal.candidate_id if principal is not None else None
         request.candidate_id = uuid.UUID(own) if own else uuid.uuid4()
     require_candidate(principal, request.candidate_id)
+    # A turn that already has a mark is not marked again (2026-12-10). M06's outbox
+    # retries a request it timed out on, and each repeat ran the panel again (three more
+    # model calls) and stored a second live mark for one answer. The same student's same
+    # answer gets the mark it has; anything else under that turn is refused. A re-score
+    # says so with `supersedes`.
+    if request.supersedes is None:
+        existing = store.latest_for_turn(session, request.turn_id)
+        if existing is not None:
+            said = (existing.artifacts or {}).get(str(request.turn_id), {}).get("text")
+            if existing.candidate_id != request.candidate_id or said != request.answer_text:
+                raise HTTPException(
+                    status_code=409,
+                    detail="this turn already has a mark; to re-score it, send `supersedes`",
+                )
+            return TurnEvaluation.model_validate(existing.payload)
     source = get_questions()
     package = None
     if request.question_label is not None and hasattr(source, "by_label"):
