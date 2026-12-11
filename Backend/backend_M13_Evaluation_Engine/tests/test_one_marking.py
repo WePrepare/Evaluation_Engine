@@ -13,14 +13,13 @@ import threading
 import time
 import uuid
 
-import pytest
+from ai_core.db import get_session
 from fastapi.testclient import TestClient
 from sqlalchemy import func
 from sqlmodel import Session, select
 
 from backend_M13_Evaluation_Engine import llm as llm_module
 from backend_M13_Evaluation_Engine import models
-from ai_core.db import get_session
 
 from .conftest import StubLLM
 

@@ -273,7 +273,8 @@ def _marking_already_made(
     row = store.latest_for_turn(session, request.turn_id)
     if row is None:
         return None
-    if named and row.candidate_id != request.candidate_id:  # an unnamed caller was given a made-up id
+    # An unnamed caller was given a made-up id above, so there is nothing to compare.
+    if named and row.candidate_id != request.candidate_id:
         # Somebody else's answer: neither return their marking nor mark over it.
         raise HTTPException(status_code=409, detail="that turn id is already in use")
     if row.status == str(EvaluationStatus.failed):
