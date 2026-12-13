@@ -13,23 +13,26 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import os
 import uuid
+from hmac import compare_digest
 
 from ai_core import outbox as core_outbox
 from ai_core.db import get_session
 from ai_core.evidence import sha256_hex
 from ai_core.guard import candidate_guard, require_candidate, require_role
 from ai_core.identity import Principal, Role
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from . import calibration as calib
 from . import delivery, rubrics, store
 from . import emit as emit_module
 from . import llm as llm_module
-from .adapters import get_questions, regression_cases
-from .contracts import Rubric, TurnEvaluation
+from .adapters import VIVA_ROUND, get_questions, regression_cases, viva_question
+from .contracts import EvaluationStatus, Rubric, TurnEvaluation
 from .dependencies import deps
 from .ensemble import CONFIGS, N1_PRACTICE
 from .models import Calibration, CoverageOutbox, HumanRating, ObservationOutbox
@@ -247,6 +250,7 @@ def create_evaluation(
     request: EvaluateRequest,
     session: Session = Depends(get_session),
     principal: Principal | None = Depends(enforce_access),
+    x_m09_m13_service_key: str = Header(default=""),
 ) -> TurnEvaluation:
     # The body names the student; the caller (M06's outbox) forwards them.
     if request.candidate_id is None:
@@ -255,7 +259,31 @@ def create_evaluation(
     require_candidate(principal, request.candidate_id)
     source = get_questions()
     package = None
-    if request.question_label is not None and hasattr(source, "by_label"):
+    viva_evaluation_id = None
+    if request.round_type == VIVA_ROUND:
+        key = os.environ.get("M09_M13_SERVICE_KEY")
+        if not key or not compare_digest(x_m09_m13_service_key.encode(), key.encode()):
+            raise HTTPException(status_code=403, detail="Viva scoring service access required")
+        if (
+            request.question_id is None
+            or request.question_label is not None
+            or request.supersedes is not None
+        ):
+            raise HTTPException(
+                status_code=422, detail="Viva scoring requires a reviewed question ID"
+            )
+        package = viva_question(request.question_id, key)
+        if package is not None:
+            viva_evaluation_id = uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"weprepare:m13:viva:{request.candidate_id}:{request.session_id}:{request.turn_id}:{package.question_id}",
+            )
+            existing = store.get_evaluation(session, viva_evaluation_id)
+            if existing is not None:
+                return TurnEvaluation.model_validate(existing.payload)
+            if not llm_module.is_available():
+                raise HTTPException(status_code=503, detail="Viva scoring is unavailable")
+    elif request.question_label is not None and hasattr(source, "by_label"):
         package = source.by_label(request.question_label)
     elif request.question_id is not None:
         package = source.get(request.question_id, request.round_type)
@@ -307,14 +335,25 @@ def create_evaluation(
     except rubrics.RubricError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    store.save_evaluation(
-        session,
-        evaluation,
-        outbound(evaluation, rubric, package),
-        question_id=package.question_id,
-        round_type=rubric.round_type,
-        artifacts=frozen,
-    )
+    if viva_evaluation_id is not None:
+        if evaluation.status == EvaluationStatus.failed:
+            return evaluation
+        evaluation.id = viva_evaluation_id
+    try:
+        store.save_evaluation(
+            session,
+            evaluation,
+            outbound(evaluation, rubric, package),
+            question_id=package.question_id,
+            round_type=rubric.round_type,
+            artifacts=frozen,
+        )
+    except IntegrityError:
+        session.rollback()
+        existing = store.get_evaluation(session, viva_evaluation_id) if viva_evaluation_id else None
+        if existing is None:
+            raise
+        return TurnEvaluation.model_validate(existing.payload)
     if request.supersedes is not None:
         store.supersede(session, request.supersedes, evaluation.id)
     # Out in milliseconds rather than at the next sweep. The sweep is the
