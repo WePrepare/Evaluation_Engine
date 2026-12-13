@@ -28,10 +28,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from . import calibration as calib
-from . import delivery, rubrics, store
+from . import delivery, rubrics, store, turn_guard
 from . import emit as emit_module
 from . import llm as llm_module
+<<<<<<< HEAD
 from .adapters import VIVA_ROUND, get_questions, regression_cases, viva_question
+=======
+from .adapters import get_questions, regression_cases
+>>>>>>> origin/main
 from .contracts import EvaluationStatus, Rubric, TurnEvaluation
 from .dependencies import deps
 from .ensemble import CONFIGS, N1_PRACTICE
@@ -253,10 +257,41 @@ def create_evaluation(
     x_m09_m13_service_key: str = Header(default=""),
 ) -> TurnEvaluation:
     # The body names the student; the caller (M06's outbox) forwards them.
+    named = request.candidate_id is not None
     if request.candidate_id is None:
         own = principal.candidate_id if principal is not None else None
         request.candidate_id = uuid.UUID(own) if own else uuid.uuid4()
     require_candidate(principal, request.candidate_id)
+    with turn_guard.one_at_a_time(request.turn_id):
+        existing = _marking_already_made(session, request, named)
+        if existing is not None:
+            return existing
+        return _evaluate_and_save(request, session)
+
+
+def _marking_already_made(
+    session: Session, request: EvaluateRequest, named: bool
+) -> TurnEvaluation | None:
+    """One marking per answer: the turn id is the answer, so a turn that is already marked
+    gets the marking it has, not a second one. Not when the caller is deliberately
+    re-marking (`supersedes`, as a dispute or a rubric change does), and not when the
+    marking there failed, since a failed marking is not one worth keeping."""
+    if request.supersedes is not None:
+        return None
+    row = store.latest_for_turn(session, request.turn_id)
+    if row is None:
+        return None
+    # An unnamed caller was given a made-up id above, so there is nothing to compare.
+    if named and row.candidate_id != request.candidate_id:
+        # Somebody else's answer: neither return their marking nor mark over it.
+        raise HTTPException(status_code=409, detail="that turn id is already in use")
+    if row.status == str(EvaluationStatus.failed):
+        request.supersedes = row.id  # the retry replaces the failed marking
+        return None
+    return TurnEvaluation.model_validate(row.payload)
+
+
+def _evaluate_and_save(request: EvaluateRequest, session: Session) -> TurnEvaluation:
     source = get_questions()
     package = None
     viva_evaluation_id = None
