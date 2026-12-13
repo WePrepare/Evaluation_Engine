@@ -262,7 +262,7 @@ def create_evaluation(
         existing = _marking_already_made(session, request, named)
         if existing is not None:
             return existing
-        return _evaluate_and_save(request, session)
+        return _evaluate_and_save(request, session, x_m09_m13_service_key)
 
 
 def _marking_already_made(
@@ -287,13 +287,15 @@ def _marking_already_made(
     return TurnEvaluation.model_validate(row.payload)
 
 
-def _evaluate_and_save(request: EvaluateRequest, session: Session) -> TurnEvaluation:
+def _evaluate_and_save(
+    request: EvaluateRequest, session: Session, service_key: str = ""
+) -> TurnEvaluation:
     source = get_questions()
     package = None
     viva_evaluation_id = None
     if request.round_type == VIVA_ROUND:
         key = os.environ.get("M09_M13_SERVICE_KEY")
-        if not key or not compare_digest(x_m09_m13_service_key.encode(), key.encode()):
+        if not key or not compare_digest(service_key.encode(), key.encode()):
             raise HTTPException(status_code=403, detail="Viva scoring service access required")
         if (
             request.question_id is None
