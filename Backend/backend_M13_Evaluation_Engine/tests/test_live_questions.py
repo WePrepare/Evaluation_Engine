@@ -243,11 +243,16 @@ def test_reviewed_viva_packages_are_service_only_and_retries_reuse_evaluation(
     assert first.json()["status"] == "complete"
     assert first.json()["id"] == second.json()["id"]
     requests = [url for url in recorder.asked if url.startswith("http://m09/")]
-    assert requests == [f"http://m09{path}"] * 3
+    # The 503 asked M09 once and the first marking once; the retry is answered from the
+    # stored marking, so it does not ask M09 again.
+    assert requests == [f"http://m09{path}"] * 2
     # Already marked is no way round the key: without it, or with a wrong one, it is a 403
     # and the stored marking is not handed back.
     assert client.post("/v1/evaluations", json=body).status_code == 403
     wrong = {"X-M09-M13-Service-Key": "not-the-key"}
     assert client.post("/v1/evaluations", json=body, headers=wrong).status_code == 403
+    # A turn that is not marked yet still needs the package: with M09 no longer serving it,
+    # that is a 404.
     recorder.routes.clear()
-    assert client.post("/v1/evaluations", json=body, headers=headers).status_code == 404
+    fresh = {**body, "turn_id": str(uuid.uuid4())}
+    assert client.post("/v1/evaluations", json=fresh, headers=headers).status_code == 404
