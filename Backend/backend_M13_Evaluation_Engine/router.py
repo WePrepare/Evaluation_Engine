@@ -31,11 +31,7 @@ from . import calibration as calib
 from . import delivery, rubrics, store, turn_guard
 from . import emit as emit_module
 from . import llm as llm_module
-<<<<<<< HEAD
 from .adapters import VIVA_ROUND, get_questions, regression_cases, viva_question
-=======
-from .adapters import get_questions, regression_cases
->>>>>>> origin/main
 from .contracts import EvaluationStatus, Rubric, TurnEvaluation
 from .dependencies import deps
 from .ensemble import CONFIGS, N1_PRACTICE
