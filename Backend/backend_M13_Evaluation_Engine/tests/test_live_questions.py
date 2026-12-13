@@ -16,12 +16,14 @@ import uuid
 
 import pytest
 
-from backend_M13_Evaluation_Engine import adapters
+from backend_M13_Evaluation_Engine import adapters, llm
 from backend_M13_Evaluation_Engine.adapters import (
     FixtureQuestions,
     LiveQuestions,
     QuestionPackage,
 )
+
+from .conftest import StubLLM
 
 PACKAGE = {
     "question_id": "11111111-2222-4333-8444-555555555555",
@@ -212,3 +214,45 @@ def test_m05_is_asked_as_a_module(wire):
     LiveQuestions("http://m05").get(QUESTION_ID, None)
     assert len(recorder.asked) == 2
     assert recorder.secrets == [service.secret(), service.secret()]
+
+
+def test_reviewed_viva_packages_are_service_only_and_retries_reuse_evaluation(
+    client, monkeypatch, wire
+):
+    monkeypatch.setenv("M09_BASE_URL", "http://m09")
+    monkeypatch.setenv("M09_M13_SERVICE_KEY", "fixture-key")
+    path = f"/v1/ai-research/scoring-packages/{QUESTION_ID}"
+    recorder = wire({path: {**PACKAGE, "round_type": adapters.VIVA_ROUND, "item": None}})
+    body = {
+        "turn_id": str(uuid.uuid4()),
+        "candidate_id": str(uuid.uuid4()),
+        "session_id": str(uuid.uuid4()),
+        "question_id": str(QUESTION_ID),
+        "answer_text": "It is O(n) because the body runs once per element.",
+        "round_type": adapters.VIVA_ROUND,
+    }
+    assert client.post("/v1/evaluations", json=body).status_code == 403
+    assert recorder.asked == []
+    headers = {"X-M09-M13-Service-Key": "fixture-key"}
+    assert client.post("/v1/evaluations", json=body, headers=headers).status_code == 503
+    provider = StubLLM()
+    llm.set_llm(provider)
+    first = client.post("/v1/evaluations", json=body, headers=headers)
+    second = client.post("/v1/evaluations", json=body, headers=headers)
+    assert first.status_code == second.status_code == 200
+    assert first.json()["status"] == "complete"
+    assert first.json()["id"] == second.json()["id"]
+    requests = [url for url in recorder.asked if url.startswith("http://m09/")]
+    # The 503 asked M09 once and the first marking once; the retry is answered from the
+    # stored marking, so it does not ask M09 again.
+    assert requests == [f"http://m09{path}"] * 2
+    # Already marked is no way round the key: without it, or with a wrong one, it is a 403
+    # and the stored marking is not handed back.
+    assert client.post("/v1/evaluations", json=body).status_code == 403
+    wrong = {"X-M09-M13-Service-Key": "not-the-key"}
+    assert client.post("/v1/evaluations", json=body, headers=wrong).status_code == 403
+    # A turn that is not marked yet still needs the package: with M09 no longer serving it,
+    # that is a 404.
+    recorder.routes.clear()
+    fresh = {**body, "turn_id": str(uuid.uuid4())}
+    assert client.post("/v1/evaluations", json=fresh, headers=headers).status_code == 404

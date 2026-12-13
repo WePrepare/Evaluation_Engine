@@ -20,6 +20,7 @@ round_types:
   - systems_verbal
   - ml_verbal
   - dl_verbal
+  - ai_research_viva
   # 2026-11-12: the tracks career goals added (M22, Follow Your Goal). The
   # same three questions apply — is it right, do they know why, could a peer
   # follow it — whether the topic is React, Kafka, a PID loop or a case.

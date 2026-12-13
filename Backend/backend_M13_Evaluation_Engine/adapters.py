@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -317,7 +318,7 @@ class LiveQuestions:
         raw = self._json(f"/v1/questions/{question_id}/package?{query}")
         return self._package(raw) if raw else None
 
-    def _json(self, path: str) -> dict | None:
+    def _json(self, path: str, *, service_headers: dict[str, str] | None = None) -> dict | None:
         request = urllib.request.Request(
             f"{self.base_url.rstrip('/')}{path}",
             # As a module: M05 serves the answer key — the reference and key
@@ -327,7 +328,7 @@ class LiveQuestions:
             headers={
                 "Accept": "application/json",
                 "User-Agent": USER_AGENT,
-                **platform_service.headers(),
+                **(platform_service.headers() if service_headers is None else service_headers),
             },
         )
         try:
@@ -337,10 +338,10 @@ class LiveQuestions:
             # 404 (not M05's item) and 422 (not eligible in this round type)
             # are answers, not outages: fall through to the fixture bank.
             if exc.code not in (404, 422):
-                log.info("M13: M05 %s -> HTTP %s", path, exc.code)
+                log.info("M13: %s %s -> HTTP %s", self.name, path, exc.code)
             return None
         except Exception as exc:  # noqa: BLE001 - an upstream that fails degrades
-            log.info("M13: M05 %s unreachable (%s)", path, type(exc).__name__)
+            log.info("M13: %s %s unreachable (%s)", self.name, path, type(exc).__name__)
             return None
 
     @staticmethod
@@ -381,6 +382,24 @@ class LiveQuestions:
         except (KeyError, TypeError, ValueError) as exc:
             log.warning("M13: M05 package was unusable (%s)", exc)
             return None
+
+
+VIVA_ROUND = "ai_research_viva"
+
+
+def viva_question(question_id: UUID, key: str) -> QuestionPackage | None:
+    base_url = os.environ.get("M09_BASE_URL")
+    if not base_url:
+        return None
+    source = LiveQuestions(base_url=base_url, name="m09")
+    raw = source._json(
+        f"/v1/ai-research/scoring-packages/{question_id}",
+        service_headers={"X-M09-M13-Service-Key": key},
+    )
+    package = source._package(raw) if raw else None
+    if package is None or package.question_id != question_id or package.round_type != VIVA_ROUND:
+        return None
+    return package
 
 
 @dataclass
