@@ -258,11 +258,26 @@ def create_evaluation(
         own = principal.candidate_id if principal is not None else None
         request.candidate_id = uuid.UUID(own) if own else uuid.uuid4()
     require_candidate(principal, request.candidate_id)
+    # Checked before anything is read or returned, so a viva turn that is already marked
+    # is not handed back to a caller without the service key either.
+    viva_key = (
+        _require_viva_service_key(x_m09_m13_service_key)
+        if request.round_type == VIVA_ROUND
+        else None
+    )
     with turn_guard.one_at_a_time(request.turn_id):
         existing = _marking_already_made(session, request, named)
         if existing is not None:
             return existing
-        return _evaluate_and_save(request, session, x_m09_m13_service_key)
+        return _evaluate_and_save(request, session, viva_key)
+
+
+def _require_viva_service_key(presented: str) -> str:
+    """Viva scoring is for M09 only: the configured service key, or a 403."""
+    key = os.environ.get("M09_M13_SERVICE_KEY")
+    if not key or not compare_digest(presented.encode(), key.encode()):
+        raise HTTPException(status_code=403, detail="Viva scoring service access required")
+    return key
 
 
 def _marking_already_made(
@@ -288,14 +303,14 @@ def _marking_already_made(
 
 
 def _evaluate_and_save(
-    request: EvaluateRequest, session: Session, service_key: str = ""
+    request: EvaluateRequest, session: Session, viva_key: str | None = None
 ) -> TurnEvaluation:
     source = get_questions()
     package = None
     viva_evaluation_id = None
     if request.round_type == VIVA_ROUND:
-        key = os.environ.get("M09_M13_SERVICE_KEY")
-        if not key or not compare_digest(service_key.encode(), key.encode()):
+        key = viva_key  # verified by `create_evaluation` before this is reached
+        if key is None:
             raise HTTPException(status_code=403, detail="Viva scoring service access required")
         if (
             request.question_id is None

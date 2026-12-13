@@ -244,5 +244,10 @@ def test_reviewed_viva_packages_are_service_only_and_retries_reuse_evaluation(
     assert first.json()["id"] == second.json()["id"]
     requests = [url for url in recorder.asked if url.startswith("http://m09/")]
     assert requests == [f"http://m09{path}"] * 3
+    # Already marked is no way round the key: without it, or with a wrong one, it is a 403
+    # and the stored marking is not handed back.
+    assert client.post("/v1/evaluations", json=body).status_code == 403
+    wrong = {"X-M09-M13-Service-Key": "not-the-key"}
+    assert client.post("/v1/evaluations", json=body, headers=wrong).status_code == 403
     recorder.routes.clear()
     assert client.post("/v1/evaluations", json=body, headers=headers).status_code == 404
