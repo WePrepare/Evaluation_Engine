@@ -64,3 +64,16 @@ ANTHROPIC_API_KEY="sk-ant-replace-me"
 # M04_BASE_URL="http://127.0.0.1:8104"
 # M05_BASE_URL="http://127.0.0.1:8105"
 # M12_BASE_URL="http://127.0.0.1:8112"
+
+-------------------------------------------------------------------------------
+  STUDENTS' OWN KEYS (2026-12-17)
+-------------------------------------------------------------------------------
+
+  STUDENT_KEYS      Whose Groq key pays for marking a student's answers.
+                      prefer    the student's, if they saved one in Settings,
+                                else GROQ_API_KEYS (default)
+                      required  only the student's
+                      off       always GROQ_API_KEYS
+                    Set the same value in every module.
+
+                    The key comes from M04, so M04_BASE_URL must reach it.
