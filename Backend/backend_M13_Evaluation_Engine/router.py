@@ -31,11 +31,19 @@ from . import calibration as calib
 from . import delivery, rubrics, store, turn_guard
 from . import emit as emit_module
 from . import llm as llm_module
-from .adapters import VIVA_ROUND, get_questions, regression_cases, viva_question
+from .adapters import (
+    DESIGN_ROUND,
+    VIVA_ROUND,
+    QuestionPackage,
+    get_questions,
+    regression_cases,
+    viva_question,
+)
 from .contracts import EvaluationStatus, Rubric, TurnEvaluation
 from .dependencies import deps
 from .ensemble import CONFIGS, N1_PRACTICE
 from .models import Calibration, CoverageOutbox, HumanRating, ObservationOutbox
+from .projection import KeyPoint
 from .rubrics import get_rubric as _get_rubric
 from .service import TurnInput, evaluate_turn, freeze_artifacts, outbound
 
@@ -84,6 +92,18 @@ operator_only = require_role(Role.admin)
 rater_access = require_role(Role.admin, Role.reviewer)
 
 
+class InlinePackage(BaseModel):
+    """A question M05 does not hold, sent with the request (a design round: M08's problems).
+
+    Accepted only for `system_design`, and only under M06's service key: it is the reference
+    the answer is held to, so whoever supplies it decides what a good answer is."""
+
+    stem: str = Field(min_length=1, max_length=4000)
+    reference_answer: str = Field(default="", max_length=8000)
+    key_points: list[KeyPoint] = Field(default_factory=list, max_length=40)
+    label: str = Field(default="", max_length=200)
+
+
 class EvaluateRequest(BaseModel):
     """What M6 posts when a turn finishes. Async in production (FR-13.19)."""
 
@@ -116,6 +136,8 @@ class EvaluateRequest(BaseModel):
     #: 2026-10-22, from M06: the key points of what was actually asked, for a
     #: question asked one part at a time. Absent means all of them.
     key_point_ids: list[str] | None = Field(default=None, max_length=40)
+    #: 2026-12-18, from M06: the question itself, for a round whose questions M05 does not hold.
+    package: InlinePackage | None = None
 
 
 class DisputeRequest(BaseModel):
@@ -251,6 +273,7 @@ def create_evaluation(
     session: Session = Depends(get_session),
     principal: Principal | None = Depends(enforce_access),
     x_m09_m13_service_key: str = Header(default=""),
+    x_m06_m13_service_key: str = Header(default=""),
 ) -> TurnEvaluation:
     # The body names the student; the caller (M06's outbox) forwards them.
     named = request.candidate_id is not None
@@ -265,6 +288,13 @@ def create_evaluation(
         if request.round_type == VIVA_ROUND
         else None
     )
+    if request.package is not None and request.round_type != DESIGN_ROUND:
+        # Never quietly ignored: the caller believes this is the reference the answer is held to.
+        raise HTTPException(
+            status_code=422, detail=f"A question package is only taken for {DESIGN_ROUND}."
+        )
+    if request.round_type == DESIGN_ROUND:
+        _require_design_service_key(x_m06_m13_service_key)
     with turn_guard.one_at_a_time(request.turn_id):
         existing = _marking_already_made(session, request, named)
         if existing is not None:
@@ -278,6 +308,13 @@ def _require_viva_service_key(presented: str) -> str:
     if not key or not compare_digest(presented.encode(), key.encode()):
         raise HTTPException(status_code=403, detail="Viva scoring service access required")
     return key
+
+
+def _require_design_service_key(presented: str) -> None:
+    """A design round's question comes with the request: only M06's key may send one, or a 403."""
+    key = os.environ.get("M06_M13_SERVICE_KEY")
+    if not key or not compare_digest(presented.encode(), key.encode()):
+        raise HTTPException(status_code=403, detail="Design scoring service access required")
 
 
 def _marking_already_made(
@@ -331,6 +368,26 @@ def _evaluate_and_save(
                 return TurnEvaluation.model_validate(existing.payload)
             if not llm_module.is_available():
                 raise HTTPException(status_code=503, detail="Viva scoring is unavailable")
+    elif request.round_type == DESIGN_ROUND:
+        # The key was checked by `create_evaluation`. What is held to the answer is what M06 sent.
+        if (
+            request.question_id is None
+            or request.package is None
+            or request.question_label is not None
+            or request.supersedes is not None
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Design scoring takes a question ID and its package, and is not re-scored",
+            )
+        package = QuestionPackage(
+            question_id=request.question_id,
+            stem=request.package.stem,
+            reference_answer=request.package.reference_answer,
+            key_points=list(request.package.key_points),
+            round_type=DESIGN_ROUND,
+            label=request.package.label,
+        )
     elif request.question_label is not None and hasattr(source, "by_label"):
         package = source.by_label(request.question_label)
     elif request.question_id is not None:

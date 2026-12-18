@@ -1,0 +1,142 @@
+# M13 §6.1 — System design, on a canvas (2026-12-18).
+#
+# The candidate draws a design (M08's canvas, inside M06's interview) and
+# explains it. The answer text M13 is sent carries both: what they said, then
+# the design as text under "My design, as drawn on the canvas:". This rubric
+# scores the two together, because a design that is drawn but not explained,
+# or explained but not drawn, is half an answer.
+#
+# `system_design_verbal` (technical_verbal.yaml) stays for the spoken-only
+# track. It asks "is it right, do they know why, could a peer follow it", which
+# fits an explanation of a mechanism. A design answer is judged on different
+# things: did they pin down what the system must do, does the design work for
+# it, and do they know what it costs.
+#
+# EVERY ANCHOR DESCRIBES OBSERVABLE BEHAVIOUR, NOT A QUALITY ADJECTIVE (§6.6).
+# "A good architecture" is not an anchor. "Each component has a stated job and
+# data moves between them in a stated order" is.
+
+round_type: system_design
+version: "1.0.0"
+created_at: "2026-12-18T00:00:00+00:00"
+
+# The same published deduction as every other rubric (master plan §32.5).
+hint_penalty:
+  0: 1.00
+  1: 0.95
+  2: 0.85
+  3: 0.70
+  4: 0.50
+  5: 0.30
+
+dimensions:
+  # ── What was asked for ──────────────────────────────────────────────────
+  - key: requirements
+    name: Requirements and scale
+    concept_domain: technical
+    weight: 0.20
+    description: >
+      Did the candidate pin down what the system must do and how big it has to
+      be before designing it, and does the design follow from that? Judged on
+      what they stated and used, not on whether their numbers match the
+      reference answer's.
+    anchors:
+      0: "Starts designing without saying what the system must do, or only
+          restates the prompt."
+      1: "Lists features but states no constraint (users, traffic, data size,
+          latency, consistency) and designs as if there were none."
+      2: "States some constraints or a rough size, but the design later
+          ignores or contradicts them."
+      3: "States the scope and at least one constraint (users, requests per
+          second, data size, a latency target) and the design follows from
+          it."
+      4: "States scope and constraints, works a rough estimate (traffic,
+          storage or bandwidth) and uses the result to choose or size a
+          component."
+
+  # ── The one that becomes mastery ────────────────────────────────────────
+  - key: architecture
+    name: Soundness of the design
+    concept_bearing: true          # exactly one per rubric (FR-13.22)
+    concept_domain: technical
+    weight: 0.35
+    description: >
+      Would the design do its job? Components, how data moves between them,
+      and what is stored where. Judged on whether it works for the stated use,
+      not on whether it matches the reference design: another sound design is
+      a sound design.
+    anchors:
+      0: "No components named, or the ones named could not serve the stated
+          use (e.g. a client talking to nothing that stores the data)."
+      1: "Names components but not how data moves between them, or leaves out
+          one the use cannot work without (e.g. a feed with nowhere the posts
+          are stored)."
+      2: "A working path for the main use, but a part is wrong for its job or
+          a piece a stated requirement needs is missing (e.g. a cache with no
+          way to keep it current)."
+      3: "A complete path for the main use: each component has a stated job,
+          data moves between them in a stated order, and what is stored and
+          where is named."
+      4: "Complete for the main use and also covers a second path (writes as
+          well as reads, or the failure path), and each store is chosen to fit
+          how its data is read."
+
+  # ── Knowing what it costs ───────────────────────────────────────────────
+  - key: tradeoffs
+    name: Trade-offs and failure
+    concept_domain: technical
+    weight: 0.25
+    description: >
+      Does the candidate know what their choices cost and where the design
+      breaks? Separates a design copied from a diagram from one the candidate
+      could defend.
+    anchors:
+      0: "Justifies nothing, or says the design has no downside."
+      1: "Justifies a choice with a name or a slogan only ('Redis is fast',
+          'NoSQL scales')."
+      2: "Gives a reason for a choice but names no alternative and no cost."
+      3: "Compares at least one alternative for a key choice and says what the
+          chosen one costs."
+      4: "Says where the design breaks first as load grows or when a component
+          fails, and what they would change; accepts a stated cost for a
+          stated reason."
+
+  # ── How it was said ─────────────────────────────────────────────────────
+  # concept_domain: communication — §6.4 step 8 routes this to communication
+  # concepts and NEVER to a technical one.
+  - key: communication
+    name: Clarity of explanation
+    concept_domain: communication
+    weight: 0.20
+    description: >
+      Could a competent peer follow the design from the explanation and the
+      drawing together? Scores order and signposting, and whether what is said
+      matches what is drawn. NEVER scores accent, fluency, grammar, or language
+      choice — an answer in Hindi or Hinglish is scored on content exactly like
+      any other (EC-13.6).
+    anchors:
+      0: "The explanation cannot be followed; no discernible order."
+      1: "Jumps between components without saying how they connect; the
+          listener has to rebuild the design themselves."
+      2: "A followable order, but parts are used before they are introduced, or
+          what is said and what is drawn disagree."
+      3: "Walks the design in an order (a request, or the data flow),
+          introduces each part before using it, and what is said matches what
+          is drawn."
+      4: "Gives the overall shape first, then one request end to end, then the
+          trade-offs, without backtracking. A peer could redraw the design
+          from the explanation alone."
+
+# Flags with evidence, never arithmetic (§15.5).
+disqualifiers:
+  - key: fabricated_technology
+    description: >
+      Cites a named system, service or feature that does not exist, and relies
+      on it for the design to work.
+    feeds: both
+  - key: fabricated_guarantee
+    description: >
+      States a guarantee as true of the design when it is false (e.g. "this
+      never loses data" of a single node with no replica, "exactly-once" of a
+      plain queue consumer).
+    feeds: report_note

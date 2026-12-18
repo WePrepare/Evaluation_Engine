@@ -385,6 +385,9 @@ class LiveQuestions:
 
 
 VIVA_ROUND = "ai_research_viva"
+#: A system-design round on M08's canvas, asked by M06 (2026-12-18). M08's problems are not in
+#: M05, so M06 sends the question's package with the request, and only under its service key.
+DESIGN_ROUND = "system_design"
 
 
 def viva_question(question_id: UUID, key: str) -> QuestionPackage | None:
