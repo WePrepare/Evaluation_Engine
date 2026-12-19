@@ -22,6 +22,8 @@ from contextlib import asynccontextmanager
 from ai_core.db import create_all, engine
 from ai_core.modules_meta import ModuleStatus, module_status
 from ai_core.schema_repair import ensure_schema
+from ai_core.signed_identity import install_from_env
+from ai_core.student_keys import ActingStudentMiddleware
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -67,6 +69,10 @@ def _question_source() -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # With IDENTITY_SECRET set (the shell's), only the shell's signed X-Identity names
+    # a caller; X-Role and X-Candidate-Id no longer do (FINDINGS B2). A deployment sets
+    # AI_REQUIRE_SIGNED_IDENTITY=1 so a missing secret stops the boot, here, loudly.
+    install_from_env()
     load_keys()
     # create_all() makes missing TABLES and ignores existing ones, so a model
     # that gained a field leaves an older dev.db one column short and the next
@@ -101,6 +107,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+#: A student's request is their work: its model calls use their own Groq key when they
+#: saved one (`ai_core.student_keys`).
+app.add_middleware(ActingStudentMiddleware)
 
 app.include_router(router)
 

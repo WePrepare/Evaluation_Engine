@@ -11,17 +11,44 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { getSession } from "@ai/core";
+
 import { useDisputeQueue, useResolveDispute } from "../api";
+import { useDevMode } from "../ui/AppShell";
 import { Btn, Empty, Panel, Section, SkeletonRows, TextArea } from "../ui/primitives";
+import { Unavailable } from "./Unavailable";
+
+/** The student was promised a person within this many days. */
+const PROMISED_DAYS = 2;
+
+/** "Misread my answer", from the stored reason "misread_my_answer". */
+function sentence(code: string): string {
+  const words = code.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** How long it has waited, against the two days promised (2026-12-10: the queue showed only a timestamp). */
+function age(iso: string): { text: string; late: boolean } {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const filed = new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (days < 1) return { text: `Filed today`, late: false };
+  return {
+    text: `Filed ${filed} · waiting ${days} day${days === 1 ? "" : "s"}${days > PROMISED_DAYS ? `, past the ${PROMISED_DAYS} promised` : ""}`,
+    late: days > PROMISED_DAYS,
+  };
+}
 
 export function DisputesPage() {
   const queue = useDisputeQueue();
   const resolve = useResolveDispute();
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [resolvedBy, setResolvedBy] = useState("");
+  // The reviewer's own name to start with; they can change it.
+  const [resolvedBy, setResolvedBy] = useState(() => getSession()?.name ?? "");
+  const devMode = useDevMode();
 
   if (queue.isLoading) return <SkeletonRows rows={4} />;
+  if (queue.isError) return <Unavailable title="Disputes" error={queue.error} onRetry={() => queue.refetch()} />;
 
   const disputes = queue.data?.disputes ?? [];
 
@@ -30,9 +57,9 @@ export function DisputesPage() {
       <header className="mb-8">
         <h1 className="text-title font-semibold text-ink">Disputes</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-          Every student who filed one was promised a human within two days, and a fresh question
-          on the topic either way. The second half of that promise is already scheduled — M04 owns
-          the re-test row — so this queue is only about the first.
+          Every student who filed one was promised a person within two days, and a fresh question on
+          the topic either way. The fresh question is already scheduled for them, so this queue is only
+          about the person.
         </p>
       </header>
 
@@ -48,21 +75,24 @@ export function DisputesPage() {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">
-                      {dispute.reason.replace(/_/g, " ")}
+                      {sentence(dispute.reason)}
                       {dispute.dimension_key && (
-                        <span className="provenance ml-1.5">on {dispute.dimension_key}</span>
+                        <span className="ml-1.5 font-normal text-ink-soft">· about {dispute.dimension_key.replace(/_/g, " ")}</span>
                       )}
                     </p>
                     {dispute.note && (
                       <p className="mt-1 text-sm text-ink-soft">“{dispute.note}”</p>
                     )}
                   </div>
-                  <span className="provenance shrink-0">
-                    {new Date(dispute.created_at).toLocaleString()}
+                  <span
+                    className={`shrink-0 text-xs ${age(dispute.created_at).late ? "font-medium text-contested" : "text-ink-faint"}`}
+                    title={new Date(dispute.created_at).toLocaleString()}
+                  >
+                    {age(dispute.created_at).text}
                   </span>
                 </div>
 
-                <p className="provenance mt-1">evaluation {dispute.evaluation_id}</p>
+                {devMode && <p className="provenance mt-1">evaluation {dispute.evaluation_id}</p>}
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {/* Keyed on the TURN, not the evaluation: a re-score
@@ -72,12 +102,12 @@ export function DisputesPage() {
                   {dispute.turn_id ? (
                     <Link to={`/turns/${dispute.turn_id}`}>
                       <Btn variant="ghost" size="sm">
-                        open the answer
+                        Open the answer
                       </Btn>
                     </Link>
                   ) : (
                     <Btn variant="ghost" size="sm" disabled title="The evaluation is no longer stored.">
-                      answer unavailable
+                      Answer unavailable
                     </Btn>
                   )}
                   <Btn
@@ -85,7 +115,7 @@ export function DisputesPage() {
                     size="sm"
                     onClick={() => setOpenId(openId === dispute.id ? null : dispute.id)}
                   >
-                    resolve
+                    Resolve
                   </Btn>
                 </div>
 
@@ -104,7 +134,7 @@ export function DisputesPage() {
                         value={resolvedBy}
                         onChange={(event) => setResolvedBy(event.target.value)}
                         className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-brand-line"
-                        placeholder="who reviewed this"
+                        placeholder="Who reviewed this"
                       />
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -145,6 +175,11 @@ export function DisputesPage() {
                         Reject — the score stands
                       </Btn>
                     </div>
+                    {resolve.isError && (
+                      <p role="alert" className="text-sm text-contested">
+                        That didn't save. Check your connection and try again; nothing was changed.
+                      </p>
+                    )}
                     <p className="text-xs text-ink-soft">
                       Upholding records the correction. It does not edit the original evaluation:
                       a re-score appends a new one and points the old at it, so the change itself

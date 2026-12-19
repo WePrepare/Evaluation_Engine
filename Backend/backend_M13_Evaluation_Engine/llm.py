@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
 
+from ai_core import student_keys
+
 from . import keys as keys_module
 
 log = logging.getLogger(__name__)
@@ -353,7 +355,20 @@ class OpenAICompatProvider:
     extra_body: dict[str, Any] = field(default_factory=dict)
 
     def __bool__(self) -> bool:
-        return bool(self.ring) and bool(self.model)
+        if not self.model:
+            return False
+        # With students' own keys the platform may have none for this provider.
+        return bool(self.ring) or (
+            self.name in student_keys.STUDENT_PROVIDERS and student_keys.required()
+        )
+
+    def next_key(self) -> str | None:
+        """The key for one call: the student's own while scoring a student who saved
+        one, else the next of the platform's. None when there is none to use."""
+        usable = student_keys.keys_for(self.name, self.ring.keys)
+        if usable == self.ring.keys:
+            return self.ring.next() if usable else None
+        return usable[0] if usable else None
 
     def tuned_body(self) -> dict[str, Any]:
         return dict(self.extra_body)
@@ -447,10 +462,13 @@ class OpenAICompatLLM:
                     + _json.dumps(schema)
                 )
 
-            try:
-                api_key = self.provider.ring.next()
-            except RuntimeError:
-                result.reason = "no keys configured"
+            api_key = self.provider.next_key()
+            if api_key is None:
+                result.reason = (
+                    "this student has not added a Groq key in Settings"
+                    if student_keys.acting()
+                    else "no keys configured"
+                )
                 return result
 
             request = urllib.request.Request(
@@ -470,6 +488,11 @@ class OpenAICompatLLM:
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", errors="replace")[:200]
                 result.reason = f"http_{exc.code} ({keys_module.redact(api_key)}): {detail}"
+                if student_keys.note_refusal(exc.code, detail, api_key) is not None:
+                    # Their day is used up or their key is not valid. Waiting 20 s and
+                    # asking twice more would hold this worker for the same answer.
+                    result.latency_ms = int((time.monotonic() - started) * 1000)
+                    return result
                 if attempt == LAST_ATTEMPT or exc.code not in (400, 413, 422, 429):
                     result.latency_ms = int((time.monotonic() - started) * 1000)
                     return result
@@ -556,9 +579,15 @@ class PooledLLM:
         self, *, job: str, system: str, user: str, schema: dict, max_tokens: int = 8000
     ) -> LLMResult:
         first: LLMResult | None = None
-        count = len(self.providers)
+        # A platform-only fallback would bypass the student's key requirement.
+        # Filter per call because the pool is shared with platform jobs.
+        providers = self.providers
+        student_only = student_keys.required() and student_keys.acting() is not None
+        if student_only:
+            providers = [p for p in providers if p.name in student_keys.STUDENT_PROVIDERS]
+        count = len(providers)
         for offset in range(count):
-            provider = self.providers[(self._next + offset) % count]
+            provider = providers[(self._next + offset) % count]
             result = OpenAICompatLLM(provider=provider).structured(
                 job=job, system=system, user=user, schema=schema, max_tokens=max_tokens
             )
@@ -566,7 +595,8 @@ class PooledLLM:
                 # Start the next call on the following provider, so a steady
                 # stream of evaluations spreads across the pool instead of
                 # hammering one until it limits.
-                self._next = (self._next + offset + 1) % count
+                if not student_only:
+                    self._next = (self._next + offset + 1) % count
                 if first is not None:
                     result.reason = f"failover from {first.model}: {first.reason[:80]}"
                 return result

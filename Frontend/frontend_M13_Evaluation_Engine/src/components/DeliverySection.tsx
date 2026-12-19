@@ -29,7 +29,7 @@ export function DeliverySection({ delivery }: { delivery: DeliveryAssessment | n
     // what that costs, rather than leaving a gap that reads as a bug.
     return (
       <Section label="How you delivered it">
-        <Panel className="border-dashed px-4 py-3">
+        <Panel className="px-4 py-3">
           <p className="text-sm text-ink-soft">
             Not measured for this answer — pace, filler words and eye contact need the voice and
             video analysis, which isn't running yet. Nothing was marked down because of it: a

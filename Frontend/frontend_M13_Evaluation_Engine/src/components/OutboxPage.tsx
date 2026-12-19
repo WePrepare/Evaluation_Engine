@@ -16,6 +16,7 @@
 import { useDrainOutbox, useOutbox, useRequeueOutbox } from "../api";
 import type { ChannelSummary } from "../types";
 import { Btn, Empty, Panel, Pill, Section, SkeletonRows } from "../ui/primitives";
+import { Unavailable } from "./Unavailable";
 
 /** What each destination is, in words a reader of this page can act on. */
 const DESTINATIONS: Record<string, { title: string; what: string }> = {
@@ -38,6 +39,44 @@ function seconds(value: number | null): string {
   if (value < 90) return `${Math.round(value)} s`;
   if (value < 5400) return `${Math.round(value / 60)} min`;
   return `${(value / 3600).toFixed(1)} h`;
+}
+
+/**
+ * What a stuck row's error means, in words, for whoever reads this page (2026-12-10). The raw error stays one
+ * click away: it is what the fix needs. Unknown errors are shown as they are, never guessed at.
+ */
+function plain(error: string | null | undefined): string | null {
+  if (!error) return null;
+  if (/unknown concept/i.test(error)) return "The skill graph doesn't know this topic, so the score has nowhere to go.";
+  if (/evidence does not resolve/i.test(error)) return "The answer this score points to can't be found any more.";
+  if (/timed? ?out|timeout/i.test(error)) return "The other service took too long to answer.";
+  if (/connect|refused|unreachable/i.test(error)) return "The other service wasn't running when this was sent.";
+  return null;
+}
+
+/** Errors that read the same in words, counted together. */
+function grouped(errors: { error: string; rows: number }[]): [string, { rows: number; errors: string[] }][] {
+  const out = new Map<string, { rows: number; errors: string[] }>();
+  for (const e of errors) {
+    const key = plain(e.error) ?? e.error;
+    const g = out.get(key) ?? { rows: 0, errors: [] };
+    g.rows += e.rows;
+    g.errors.push(e.error);
+    out.set(key, g);
+  }
+  return [...out.entries()].sort((a, b) => b[1].rows - a[1].rows);
+}
+
+function Reason({ error }: { error: string | null | undefined }) {
+  const said = plain(error);
+  if (!error) return <>—</>;
+  if (!said) return <span className="break-all">{error}</span>;
+  return (
+    <details>
+      <summary className="cursor-pointer list-none text-ink-soft">{said}</summary>
+      <span className="mt-1 block whitespace-pre-line break-all font-mono text-ink-faint">{error}</span>
+    </details>
+  );
 }
 
 function Channel({ name, data }: { name: string; data: ChannelSummary }) {
@@ -65,12 +104,12 @@ function Channel({ name, data }: { name: string; data: ChannelSummary }) {
 
         {data.errors.length > 0 && (
           <ul className="mt-3 border-t border-line pt-2 text-xs text-ink-soft">
-            {data.errors.map((e) => (
-              <li key={e.error} className="py-0.5 break-all">
-                <span className="text-ink" data-numeric>
-                  {e.rows}×
-                </span>{" "}
-                {e.error}
+            {grouped(data.errors).map(([said, g]) => (
+              <li key={said} className="flex gap-2 py-0.5">
+                <span className="shrink-0 text-ink" data-numeric>
+                  {g.rows}×
+                </span>
+                <Reason error={g.errors.join("\n")} />
               </li>
             ))}
           </ul>
@@ -100,8 +139,8 @@ function Channel({ name, data }: { name: string; data: ChannelSummary }) {
                   <td className="py-1.5 pr-3 text-ink" data-numeric>
                     {row.attempts}
                   </td>
-                  <td className="py-1.5 text-xs text-ink-soft break-all">
-                    {row.last_error ?? "—"}
+                  <td className="py-1.5 text-xs text-ink-soft">
+                    <Reason error={row.last_error} />
                   </td>
                 </tr>
               ))}
@@ -119,6 +158,7 @@ export function OutboxPage() {
   const requeue = useRequeueOutbox();
 
   if (outbox.isLoading) return <SkeletonRows rows={4} />;
+  if (outbox.isError) return <Unavailable title="Outbox" error={outbox.error} onRetry={() => outbox.refetch()} />;
 
   const data = outbox.data;
   const channels = Object.entries(data?.channels ?? {});
