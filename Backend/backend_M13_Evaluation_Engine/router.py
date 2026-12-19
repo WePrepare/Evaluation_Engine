@@ -30,6 +30,7 @@ from sqlmodel import Session, select
 from . import calibration as calib
 from . import delivery, rubrics, store, turn_guard
 from . import emit as emit_module
+from . import erase as erase_module
 from . import llm as llm_module
 from .adapters import (
     DESIGN_ROUND,
@@ -465,6 +466,19 @@ def _evaluate_and_save(
     # safety net for the rows that fail, not the delivery mechanism.
     delivery.kick()
     return evaluation
+
+
+@router.delete("/evaluations/candidate/{candidate_id}", tags=["rights"])
+def erase_candidate(
+    candidate_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    principal: Principal | None = Depends(enforce_access),
+) -> dict:
+    """Settings' "Delete everything", M13's part: every mark, the answer copies frozen with them,
+    disputes and ratings held on this student. The student or an admin only."""
+    require_candidate(principal, candidate_id)
+    removed = erase_module.erase(session, candidate_id)
+    return {"module": "M13", "candidate_id": str(candidate_id), "deleted": removed}
 
 
 @router.get("/evaluations/{turn_id}", response_model=TurnEvaluation)
