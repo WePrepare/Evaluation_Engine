@@ -43,8 +43,27 @@ def sent(monkeypatch):
     student_keys.forget()
 
 
-def _score(client: OpenAICompatLLM):
+def _score(client: OpenAICompatLLM | llm_module.PooledLLM):
     return client.structured(job="evaluate", system="s", user="u", schema={"type": "object"})
+
+
+def test_required_student_scoring_never_rotates_to_platform_providers(sent, monkeypatch):
+    monkeypatch.setenv("STUDENT_KEYS", "required")
+    monkeypatch.setenv("NVIDIA_API_KEYS", "nvapi_platform")
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    pool = llm_module.PooledLLM(
+        providers=[OpenAICompatProvider.nvidia(), OpenAICompatProvider.groq()]
+    )
+    with student_keys.acting_for("asha"):
+        assert _score(pool).ok
+        assert _score(pool).ok
+    assert sent == ["gsk_asha", "gsk_asha"]
+    with student_keys.acting_for("nobody"):
+        result = _score(pool)
+    assert not result.ok and "Settings" in result.reason
+    assert sent == ["gsk_asha", "gsk_asha"]
+    assert _score(pool).ok
+    assert sent[-1] == "nvapi_platform"
 
 
 def test_each_student_is_scored_on_their_own_key(sent):

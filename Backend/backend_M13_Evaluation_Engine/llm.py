@@ -579,9 +579,15 @@ class PooledLLM:
         self, *, job: str, system: str, user: str, schema: dict, max_tokens: int = 8000
     ) -> LLMResult:
         first: LLMResult | None = None
-        count = len(self.providers)
+        # A platform-only fallback would bypass the student's key requirement.
+        # Filter per call because the pool is shared with platform jobs.
+        providers = self.providers
+        student_only = student_keys.required() and student_keys.acting() is not None
+        if student_only:
+            providers = [p for p in providers if p.name in student_keys.STUDENT_PROVIDERS]
+        count = len(providers)
         for offset in range(count):
-            provider = self.providers[(self._next + offset) % count]
+            provider = providers[(self._next + offset) % count]
             result = OpenAICompatLLM(provider=provider).structured(
                 job=job, system=system, user=user, schema=schema, max_tokens=max_tokens
             )
@@ -589,7 +595,8 @@ class PooledLLM:
                 # Start the next call on the following provider, so a steady
                 # stream of evaluations spreads across the pool instead of
                 # hammering one until it limits.
-                self._next = (self._next + offset + 1) % count
+                if not student_only:
+                    self._next = (self._next + offset + 1) % count
                 if first is not None:
                     result.reason = f"failover from {first.model}: {first.reason[:80]}"
                 return result
