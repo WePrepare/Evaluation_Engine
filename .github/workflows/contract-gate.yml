@@ -1,13 +1,13 @@
 name: contract gate
 # Fails a PR that breaks the API other modules call (a route removed, a new required input, a response field
-# dropped). The check lives in WePrepare/Deployment_Analysis and judges against the baseline kept there.
+# dropped). The check lives in WePrepare/.github (public) and judges against the baseline kept in the private WePrepare/Deployment_Analysis.
 on:
   pull_request:
 permissions:
   contents: read
 jobs:
   gate:
-    uses: WePrepare/Deployment_Analysis/.github/workflows/contract-gate.yml@main
+    uses: WePrepare/.github/.github/workflows/contract-gate.yml@main
     with:
       repo_name: Evaluation_Engine
       target: backend_M13_Evaluation_Engine.app:app
