@@ -98,8 +98,8 @@ export function ScoreBench() {
                       onChange={(event) => setQuestionLabel(event.target.value)}
                     >
                       {questions.map((question) => (
-                        <option key={question.label} value={question.label}>
-                          {question.label} · {question.round_type}
+                        <option key={question.label} value={question.label} title={question.label}>
+                          {questionWords(question.label, question.round_type)}
                         </option>
                       ))}
                     </Select>
@@ -110,10 +110,8 @@ export function ScoreBench() {
                     onChange={(event) => setEnsemble(event.target.value)}
                   >
                     {(ensembles.data?.ensembles ?? []).map((config) => (
-                      <option key={config.name} value={config.name}>
-                        {config.name} — {config.size}{" "}
-                        {config.size === 1 ? "evaluator" : "members"}
-                        {config.agreement_signal ? "" : ", no agreement signal"}
+                      <option key={config.name} value={config.name} title={config.name}>
+                        {ensembleWords(config)}
                       </option>
                     ))}
                   </Select>
@@ -208,4 +206,24 @@ export function ScoreBench() {
       </div>
     </>
   );
+}
+
+/** "closing_questions" in words, once: the bench showed staff "closing_questions · closing_questions" (21 Dec
+ *  live run, #144). The id stays on the option's title. */
+function words(id: string): string {
+  const said = id.replace(/[_-]+/g, " ").trim();
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
+function questionWords(label: string, roundType: string): string {
+  return label === roundType ? words(label) : `${words(label)} · ${words(roundType)}`;
+}
+
+/** An ensemble by what it is, read from its own config, not its id ("n3_het_v1 — 3 members"). */
+function ensembleWords(config: { size: number; members: { dimension_order_seed: number }[]; agreement_signal: boolean }): string {
+  if (config.size === 1) return "One evaluator: no second reading to agree with";
+  const orders = new Set(config.members.map((m) => m.dimension_order_seed)).size;
+  return `${config.size} evaluators${orders > 1 ? ", each reading the rubric in its own order" : ""}${
+    config.agreement_signal ? ", checked against each other" : ""
+  }`;
 }
