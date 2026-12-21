@@ -27,6 +27,7 @@ import type {
   Outbound,
   OutboxStatus,
   RequeueResult,
+  SettleResult,
   RaterQueue,
   Rubric,
   RubricList,
@@ -217,6 +218,15 @@ export function useRequeueOutbox() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<RequeueResult>("/v1/outbox/requeue", {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: m13Keys.outbox }),
+  });
+}
+
+/** Send each refused row once more on its own, and close what is refused again (21 Dec live run, #142). */
+export function useSettleOutbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<SettleResult>("/v1/outbox/settle", {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: m13Keys.outbox }),
   });
 }

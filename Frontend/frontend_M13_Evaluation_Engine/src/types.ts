@@ -373,6 +373,11 @@ export interface RequeueResult {
   requeued: Record<string, number>;
 }
 
+/** `POST /v1/outbox/settle`: per destination, how many refused rows went when sent alone, and how many were closed. */
+export interface SettleResult {
+  settled: Record<string, { delivered: number; dismissed: number }>;
+}
+
 export interface DrainResult {
   sent: number;
   failed: number;

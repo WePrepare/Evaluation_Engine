@@ -662,6 +662,15 @@ def outbox_requeue(session: Session = Depends(get_session)) -> dict:
     return {"requeued": counts}
 
 
+@router.post("/outbox/settle", dependencies=[Depends(operator_only)])
+def outbox_settle(session: Session = Depends(get_session)) -> dict:
+    """Each refused row sent once more on its own; what is refused again is closed, with its reason.
+
+    For the rows requeue cannot help: requeued, they are refused again (21 Dec live run, #142).
+    """
+    return {"settled": delivery.settle_refused(session)}
+
+
 # ── disputes (§2.3) ──────────────────────────────────────────────────────
 
 
