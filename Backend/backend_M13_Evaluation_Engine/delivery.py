@@ -37,10 +37,11 @@ import uuid
 from collections.abc import Callable
 from functools import lru_cache
 
+from ai_core import outbox as core_outbox
 from ai_core.db import engine
 from ai_core.guard import identity_headers
-from ai_core.outbox import Channel, Outcome, Sweeper, post_json
-from sqlmodel import Session
+from ai_core.outbox import REJECTED, VOID, Channel, Outcome, Sweeper, post_json
+from sqlmodel import Session, select
 
 from . import emit as emit_module
 from .models import CoverageOutbox, ObservationOutbox
@@ -152,3 +153,41 @@ __all__ = [
     "observation_channel",
     "sweeper",
 ]
+
+
+def settle_refused(session: Session) -> dict[str, dict[str, int]]:
+    """Every refused row tried once more, ALONE; what is refused again is closed, with its reason.
+
+    The outbox page showed 14 rows "stuck" for months (21 Dec live run, #142), and its only
+    action, requeue, put them back to be refused again. They were of two kinds. Some were never
+    at fault: sent in one batch with a row M04 refused, they were refused with it, under the other
+    row's reason, before a refused batch was split row by row. Sent alone, they go. The rest M04
+    will never take: a concept that exists in no ontology, or an answer that is no longer there.
+    Those are closed as `void`, so the count of rows that need a person is true again, and keep
+    their reason, prefixed, for anyone reading the page.
+
+    `held` is left alone: a module that keeps failing may yet recover.
+    """
+    out: dict[str, dict[str, int]] = {}
+    for channel in channels():
+        model = channel.model
+        refused = [
+            row.id for row in session.exec(select(model).where(model.state == REJECTED)).all()
+        ]
+        if not refused:
+            out[channel.name] = {"delivered": 0, "dismissed": 0}
+            continue
+        these = model.id.in_(refused)
+        core_outbox.requeue(session, model, states=(REJECTED,), where=these)
+        report = core_outbox.deliver(session, channel, where=these)
+        session.expire_all()
+        again = session.exec(select(model).where(these, model.state == REJECTED)).all()
+        for row in again:
+            row.state = VOID
+            row.last_error = (
+                f"Dismissed by an operator, refused again when sent alone: {row.last_error}"[:500]
+            )
+            session.add(row)
+        session.commit()
+        out[channel.name] = {"delivered": report.sent, "dismissed": len(again)}
+    return out

@@ -267,6 +267,50 @@ def test_requeue_puts_stuck_rows_back_after_the_fix(client, session, saved):
     assert store.pending_observations(session)
 
 
+def test_settle_sends_each_refused_row_alone_and_closes_only_what_is_refused_again(
+    client, session, saved, monkeypatch
+):
+    """21 Dec live run, #142: 14 rows stuck for months. Some were refused only because a row in
+    their batch was ("unknown concept: concept:hash_maps" on a `concept:communication` row);
+    requeued, the rest are refused again. Settle sends each alone, delivers the innocent and
+    closes the rest, with the reason."""
+    (first,) = _rows(session, ObservationOutbox)
+    bad = "concept:hash_maps"  # in no ontology, as on the live outbox
+    neighbour = ObservationOutbox(
+        observation_id=uuid.uuid4(),
+        evaluation_id=first.evaluation_id,
+        candidate_id=first.candidate_id,  # the same student: one batch
+        concept_id=bad,
+        payload={**first.payload, "concept_id": bad},
+    )
+    session.add(neighbour)
+    session.commit()
+    rows = _rows(session, ObservationOutbox)
+    reason = f"http_422: unknown concept: {bad}"
+    for row in rows:
+        row.state, row.last_error = core_outbox.REJECTED, reason  # each under the bad row's reason
+        session.add(row)
+    session.commit()
+
+    def m04(url, payload, *, headers=None, timeout=10.0, method="POST"):
+        concepts = {o["concept_id"] for o in payload["observations"]}
+        return Outcome.reject(reason) if bad in concepts else Outcome.sent("http_201")
+
+    monkeypatch.setattr(delivery, "post_json", m04)
+    body = client.post("/v1/outbox/settle").json()["settled"]["m04.observations"]
+
+    after = {r.id: r for r in _rows(session, ObservationOutbox)}
+    innocent = [r for r in after.values() if r.concept_id != bad]
+    guilty = [r for r in after.values() if r.concept_id == bad]
+    assert innocent and all(r.state == core_outbox.SENT for r in innocent)
+    assert guilty and all(r.state == core_outbox.VOID for r in guilty)
+    assert all(
+        "refused again when sent alone" in r.last_error and bad in r.last_error for r in guilty
+    )
+    assert body == {"delivered": len(innocent), "dismissed": len(guilty)}
+    assert client.get("/v1/outbox").json()["channels"]["m04.observations"]["stuck"] == 0
+
+
 def test_a_rescore_before_sending_is_void_not_stuck(session, saved, questions, cases, rubric):
     """Superseded before it went is nothing wrong. Marking it `rejected` would
     list it as needing a person."""

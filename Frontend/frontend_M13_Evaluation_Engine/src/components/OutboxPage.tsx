@@ -13,7 +13,7 @@
  * only in the database. Stuck rows are listed now, per destination, with why.
  */
 
-import { useDrainOutbox, useOutbox, useRequeueOutbox } from "../api";
+import { useDrainOutbox, useOutbox, useRequeueOutbox, useSettleOutbox } from "../api";
 import type { ChannelSummary } from "../types";
 import { Btn, Empty, Panel, Pill, Section, SkeletonRows } from "../ui/primitives";
 import { Unavailable } from "./Unavailable";
@@ -156,6 +156,7 @@ export function OutboxPage() {
   const outbox = useOutbox();
   const drain = useDrainOutbox();
   const requeue = useRequeueOutbox();
+  const settle = useSettleOutbox();
 
   if (outbox.isLoading) return <SkeletonRows rows={4} />;
   if (outbox.isError) return <Unavailable title="Outbox" error={outbox.error} onRetry={() => outbox.refetch()} />;
@@ -187,6 +188,15 @@ export function OutboxPage() {
               onClick={() => requeue.mutate()}
             >
               {requeue.isPending ? "Requeueing…" : "Requeue stuck rows"}
+            </Btn>
+            {/* For what requeue cannot help: a row refused again is closed, keeping its reason (#142). */}
+            <Btn
+              size="sm"
+              disabled={settle.isPending || stuck === 0}
+              onClick={() => settle.mutate()}
+              title="Send each refused row once more on its own; close the ones refused again"
+            >
+              {settle.isPending ? "Settling…" : "Settle refused rows"}
             </Btn>
             <Btn
               variant="primary"
@@ -224,6 +234,17 @@ export function OutboxPage() {
                 .map(([name, n]) => `${n} for ${DESTINATIONS[name]?.title ?? name}`)
                 .join(", ")}
               . Requeue after fixing the cause — a row M04 rejected will be rejected again.
+            </p>
+          )}
+          {settle.data && (
+            <p className="mt-3 border-t border-line pt-2 text-sm text-ink-soft" data-numeric>
+              {Object.entries(settle.data.settled)
+                .map(
+                  ([name, s]) =>
+                    `${DESTINATIONS[name]?.title ?? name}: ${s.delivered} went when sent alone, ${s.dismissed} closed as refused again`,
+                )
+                .join("; ")}
+              . A closed row keeps its reason on this page.
             </p>
           )}
         </Panel>
