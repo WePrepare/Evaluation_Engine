@@ -181,7 +181,7 @@ export function OutboxPage() {
       <Section
         label="Worker"
         action={
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-2">
             <Btn
               size="sm"
               disabled={requeue.isPending || stuck === 0}

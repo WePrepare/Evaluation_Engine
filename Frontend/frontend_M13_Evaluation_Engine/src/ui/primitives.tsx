@@ -37,7 +37,7 @@ export function Section({
             {label && <p className="rule-label">{label}</p>}
             {title && <h2 className="text-section font-semibold text-ink">{title}</h2>}
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-3">
             {meta && <span className="provenance">{meta}</span>}
             {action}
           </div>
