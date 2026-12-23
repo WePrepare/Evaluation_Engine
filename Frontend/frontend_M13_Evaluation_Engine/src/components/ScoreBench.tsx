@@ -141,7 +141,7 @@ export function ScoreBench() {
                       ))}
                     </Select>
                   </div>
-                  <p className="flex-1 text-xs text-ink-soft">
+                  <p className="min-w-[14rem] flex-1 text-xs text-ink-soft">
                     The credit factor for each level is published in the rubric, not hidden in the
                     scorer — and it is applied exactly once, here, so the skill graph does not
                     deduct it again.
