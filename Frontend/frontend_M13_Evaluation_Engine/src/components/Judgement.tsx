@@ -18,7 +18,7 @@
 
 import { useState } from "react";
 
-import type { DimensionScore, DrawerDimension, RubricDimension } from "../types";
+import type { DimensionScore, Disqualifier, DrawerDimension, RubricDimension } from "../types";
 import { AgreementBadge, Panel, Pill } from "../ui/primitives";
 
 export const GATE_NOTE =
@@ -36,6 +36,7 @@ export function Judgement({
   drawer,
   score,
   rubricDimension,
+  flags = [],
   spread,
   devMode,
   active,
@@ -45,6 +46,8 @@ export function Judgement({
   /** The stored score, when the full evaluation is loaded beside the drawer. */
   score?: DimensionScore;
   rubricDimension?: RubricDimension;
+  /** The rubric's own words for each flag it can raise. */
+  flags?: Disqualifier[];
   spread?: number;
   devMode: boolean;
   active: boolean;
@@ -127,9 +130,11 @@ export function Judgement({
 
       {score && score.disqualifiers_triggered.length > 0 && (
         <p className="mt-3 rounded border border-contested-line bg-contested-soft px-2.5 py-1.5 text-xs text-ink">
-          <strong className="font-semibold">Flagged for a human to look at:</strong>{" "}
-          {score.disqualifiers_triggered.join(", ")}. This does not reduce the score — a flag is
-          a flag, not a deduction.
+          <strong className="font-semibold">Worth checking:</strong>{" "}
+          {score.disqualifiers_triggered
+            .map((key) => flags.find((f) => f.key === key)?.description.trim() ?? `${key.replace(/_/g, " ")}.`)
+            .join(" ")}{" "}
+          This did not lower the marking.
         </p>
       )}
 

@@ -90,11 +90,14 @@ export function segment(text: string, marks: Marked[]): Segment[] {
 export function Transcript({
   artifact,
   dimensions,
+  names = {},
   activeDimension,
   onSelectDimension,
 }: {
   artifact: DrawerArtifact;
   dimensions: DrawerDimension[];
+  /** The rubric's name for each dimension key, when it has loaded. */
+  names?: Record<string, string>;
   /** Dimension whose spans are painted bright; null paints all of them soft. */
   activeDimension: string | null;
   onSelectDimension: (key: string | null) => void;
@@ -170,7 +173,7 @@ export function Transcript({
             <mark
               key={seg.start}
               className={`${isActive ? "quote-mark quote-mark-active" : "quote-mark opacity-45"} cursor-pointer`}
-              title={`Cited for: ${seg.dimensions.join(", ")}`}
+              title={`Quoted for: ${seg.dimensions.map((key) => names[key] ?? key.replace(/_/g, " ")).join(", ")}`}
               onClick={() =>
                 onSelectDimension(
                   activeDimension === seg.dimensions[0] ? null : seg.dimensions[0],

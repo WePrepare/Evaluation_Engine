@@ -151,6 +151,7 @@ export function TurnPage() {
               <Transcript
                 artifact={transcript}
                 dimensions={drawer.dimensions}
+                names={names}
                 activeDimension={active}
                 onSelectDimension={setActive}
               />
@@ -165,7 +166,8 @@ export function TurnPage() {
 
             {active && (
               <p className="mt-3 text-xs text-ink-soft">
-                Showing the quotes behind <strong className="text-ink">{active}</strong>.{" "}
+                Showing the quotes behind{" "}
+                <strong className="text-ink">{names[active] ?? active.replace(/_/g, " ")}</strong>.{" "}
                 <button
                   type="button"
                   onClick={() => setActive(null)}
@@ -226,6 +228,7 @@ export function TurnPage() {
                     (s) => s.dimension_key === dimension.dimension_key,
                   )}
                   rubricDimension={dimensionsByKey.get(dimension.dimension_key)}
+                  flags={rubric.data?.disqualifiers}
                   spread={evalData.spread_levels[dimension.dimension_key]}
                   devMode={devMode}
                   active={active === dimension.dimension_key}
@@ -271,11 +274,20 @@ export function TurnPage() {
 function StatusPill({ evaluation }: { evaluation: TurnEvaluation }) {
   if (evaluation.status === "complete") return null;
   const tone = evaluation.status === "failed" ? "contested" : "reported";
+  // Until 2026-12-25 this said a person would look at it. Nothing puts a part-marked answer in
+  // front of one: only the student's own "This looks wrong" does.
   const words =
     evaluation.status === "failed"
       ? "could not be scored"
-      : "waiting for a human to look at it";
-  return <Pill tone={tone}>{words}</Pill>;
+      : "only partly marked";
+  return (
+    <Pill
+      tone={tone}
+      title="Some parts had no quote we could check, so they were left out. Use “This looks wrong” to ask a person to look."
+    >
+      {words}
+    </Pill>
+  );
 }
 
 /**
