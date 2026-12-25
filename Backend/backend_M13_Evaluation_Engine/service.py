@@ -198,6 +198,7 @@ def evaluate_turn(
         code=turn.code,
         canvas=turn.canvas,
         key_point_coverage=cover.scores if scaffold_used else None,
+        key_point_coverage_method=cover.method if scaffold_used else "",
     )
     request = EvaluationRequest(
         view=view,

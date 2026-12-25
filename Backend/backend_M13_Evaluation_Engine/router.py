@@ -702,6 +702,11 @@ def create_dispute(
     # The half that matters: M04 owns the retest_queue row, so we ask it for
     # one rather than reaching into another module's table.
     retest = delivery.ask_for_retest(session, row, request.dimension_key)
+    if retest:
+        dispute.retest_requested = True
+        session.add(dispute)
+        session.commit()
+        session.refresh(dispute)
     return {
         "dispute_id": str(dispute.id),
         "state": dispute.state,
@@ -714,6 +719,32 @@ def create_dispute(
             if retest
             else "Thanks. A human will look at this within 2 days."
         ),
+    }
+
+
+@router.get("/evaluations/{turn_id}/disputes")
+def read_disputes(turn_id: uuid.UUID, session: Session = Depends(get_session)) -> dict:
+    """What the student reported about this answer, and what a person decided.
+
+    The reviewer's screen has always said "The student sees it" under the note, and no route
+    returned it (2026-12-25). Who decided is not said: it is an account id, not a name.
+    """
+    return {
+        "turn_id": str(turn_id),
+        "disputes": [
+            {
+                "id": str(d.id),
+                "dimension_key": d.dimension_key,
+                "reason": d.reason,
+                "note": d.note,
+                "state": d.state,
+                "retest_requested": d.retest_requested,
+                "resolution_note": d.resolution_note,
+                "created_at": d.created_at.isoformat(),
+                "resolved_at": d.resolved_at.isoformat() if d.resolved_at else None,
+            }
+            for d in store.disputes_on_turn(session, turn_id)
+        ],
     }
 
 
@@ -740,6 +771,7 @@ def dispute_queue(session: Session = Depends(get_session)) -> dict:
                 "dimension_key": d.dimension_key,
                 "reason": d.reason,
                 "note": d.note,
+                "retest_requested": d.retest_requested,
                 "created_at": d.created_at.isoformat(),
             }
             for d in rows

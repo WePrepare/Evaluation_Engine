@@ -355,6 +355,18 @@ def open_dispute(
     return row
 
 
+def disputes_on_turn(session: Session, turn_id: uuid.UUID) -> list[Dispute]:
+    """Every report made about one answer, on any marking of it, oldest first."""
+    return list(
+        session.exec(
+            select(Dispute)
+            .join(Evaluation, Evaluation.id == Dispute.evaluation_id)  # type: ignore[arg-type]
+            .where(Evaluation.turn_id == turn_id)
+            .order_by(Dispute.created_at)  # type: ignore[arg-type]
+        ).all()
+    )
+
+
 def open_disputes(session: Session) -> Iterator[Dispute]:
     yield from session.exec(
         select(Dispute)
@@ -383,6 +395,7 @@ __all__ = [
     "MAX_OUTBOX_ATTEMPTS",
     "Sender",
     "calibration_lookup",
+    "disputes_on_turn",
     "drain",
     "get_evaluation",
     "http_sender",

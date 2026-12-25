@@ -278,3 +278,24 @@ def test_the_dispute_queue_resolves_the_answer_it_is_about(client, cases):
     turn_id = queued[0]["turn_id"]
     assert turn_id == evaluation["turn_id"]
     assert client.get(f"/v1/evaluations/{turn_id}").status_code == 200
+
+
+def test_a_student_reads_what_came_of_their_report(client, cases):
+    """The reviewer is told the student reads their note, and no route returned it (2026-12-25)."""
+    evaluation = _scored(client, cases)
+    filed = client.post(
+        f"/v1/evaluations/{evaluation['id']}/dispute",
+        json={"reason": "too_harsh", "note": "I said it", "dimension_key": "depth"},
+    ).json()
+    url = f"/v1/evaluations/{evaluation['turn_id']}/disputes"
+
+    (waiting,) = client.get(url).json()["disputes"]
+    assert (waiting["state"], waiting["resolution_note"]) == ("open", "")
+    assert waiting["retest_requested"] is False  # nobody answered for M04 here
+
+    client.post(
+        f"/v1/disputes/{filed['dispute_id']}/resolve", json={"upheld": True, "note": "You did."}
+    )
+    (answered,) = client.get(url).json()["disputes"]
+    assert (answered["state"], answered["resolution_note"]) == ("upheld", "You did.")
+    assert answered["resolved_at"] and "resolved_by" not in answered

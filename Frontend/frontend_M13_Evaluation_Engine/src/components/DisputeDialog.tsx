@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOpenDispute } from "../api";
 import { Btn, Panel, Select, TextArea } from "../ui/primitives";
 
-const REASONS = [
+export const REASONS = [
   { value: "misread_my_answer", label: "It misread what I said" },
   { value: "wrong_on_the_facts", label: "The reasoning is wrong on the facts" },
   { value: "quote_not_mine", label: "The quote isn't what I said" },
@@ -32,10 +32,13 @@ const REASONS = [
 export function DisputeDialog({
   evaluationId,
   dimensions,
+  names = {},
   onClose,
 }: {
   evaluationId: string;
   dimensions: string[];
+  /** The rubric's words for each key, when it has loaded. */
+  names?: Record<string, string>;
   onClose: () => void;
 }) {
   const [reason, setReason] = useState(REASONS[0].value);
@@ -93,8 +96,9 @@ export function DisputeDialog({
             >
               <h2 className="text-section font-semibold text-ink">What looks wrong?</h2>
               <p className="mt-1 text-xs text-ink-soft">
-                This does not change your score on its own. It puts the answer in front of a
-                person, and books you a fresh question on the same topic either way.
+                This does not change your marking on its own. It puts the answer in front of a
+                person, and asks for a fresh question on the same topic. What they decide shows on
+                this page.
               </p>
 
               <div className="mt-4 space-y-3">
@@ -106,7 +110,7 @@ export function DisputeDialog({
                   <option value="">The whole thing</option>
                   {dimensions.map((key) => (
                     <option key={key} value={key}>
-                      {key}
+                      {names[key] ?? key.replace(/_/g, " ")}
                     </option>
                   ))}
                 </Select>

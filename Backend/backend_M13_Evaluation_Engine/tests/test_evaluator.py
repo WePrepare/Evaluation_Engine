@@ -197,3 +197,17 @@ def _keys(call: dict) -> list[str]:
     return list(
         call["schema"]["properties"]["scores"]["items"]["properties"]["dimension_key"]["enum"]
     )
+
+
+@pytest.mark.parametrize(
+    ("method", "said"), [("lexical", "matching words"), ("nli", "entailment model")]
+)
+def test_the_evaluator_is_told_what_the_coverage_numbers_are(view, artifacts, method, said):
+    """A share of matching words was introduced as a model's view of the meaning (2026-12-25)."""
+    shown = view.model_copy(
+        update={"key_point_coverage": {"kp_1": 0.1}, "key_point_coverage_method": method}
+    )
+    stub = StubLLM("honest")
+    evaluate_once(_request(shown, artifacts), llm=stub)
+    prompt = stub.calls[0]["user"]
+    assert said in prompt and "kp_1: 0.10" in prompt

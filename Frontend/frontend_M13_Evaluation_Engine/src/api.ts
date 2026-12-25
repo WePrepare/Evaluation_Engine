@@ -31,6 +31,7 @@ import type {
   RaterQueue,
   Rubric,
   RubricList,
+  TurnDisputes,
   TurnEvaluation,
 } from "./types";
 
@@ -47,6 +48,7 @@ export const m13Keys = {
   outbound: (turnId: string) => ["m13", "outbound", turnId] as const,
   outbox: ["m13", "outbox"] as const,
   disputes: ["m13", "disputes"] as const,
+  turnDisputes: (turnId: string) => ["m13", "disputes", "turn", turnId] as const,
   calibration: ["m13", "calibration"] as const,
   raterQueue: (raterId: string) => ["m13", "rater-queue", raterId] as const,
 };
@@ -267,6 +269,16 @@ export function useOpenDispute() {
   });
 }
 
+/** What this student reported about one answer, and what a person decided. The key sits under
+ *  `disputes`, so filing or resolving one refreshes it. */
+export function useTurnDisputes(turnId: string | undefined) {
+  return useQuery({
+    queryKey: m13Keys.turnDisputes(turnId ?? ""),
+    enabled: Boolean(turnId),
+    queryFn: () => api.get<TurnDisputes>(`/v1/evaluations/${turnId}/disputes`),
+  });
+}
+
 export function useDisputeQueue() {
   return useQuery({
     queryKey: m13Keys.disputes,
@@ -281,16 +293,14 @@ export function useResolveDispute() {
       disputeId,
       upheld,
       note,
-      resolvedBy,
     }: {
       disputeId: string;
       upheld: boolean;
       note?: string;
-      resolvedBy?: string;
     }) =>
       api.post<{ id: string; state: string; resolved_at: string }>(
         `/v1/disputes/${disputeId}/resolve`,
-        { upheld, note: note ?? "", resolved_by: resolvedBy ?? "unknown" },
+        { upheld, note: note ?? "" },
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: m13Keys.disputes }),
   });
