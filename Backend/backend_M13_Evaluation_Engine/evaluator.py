@@ -152,9 +152,15 @@ def build_user_prompt(
         scored = "\n".join(
             f"- {kp_id}: {score:.2f}" for kp_id, score in sorted(view.key_point_coverage.items())
         )
-        parts.append(
-            "AUTOMATED KEY-POINT COVERAGE (an entailment model's view; it can be wrong)\n" + scored
+        # Until 2026-12-25 the word count was introduced as an entailment model's view too,
+        # so a right answer in the student's own words arrived marked down by "a model".
+        what = (
+            "a count of matching words, not of meaning: a low number often means only that "
+            "the candidate used other words"
+            if view.key_point_coverage_method == "lexical"
+            else "an entailment model's view; it can be wrong"
         )
+        parts.append(f"AUTOMATED KEY-POINT COVERAGE ({what})\n" + scored)
 
     rubric_text = "\n\n".join(
         f"[{d.key}] {d.name} (weight {d.weight})\n{d.description}\n"

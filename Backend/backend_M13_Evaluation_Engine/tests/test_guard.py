@@ -58,6 +58,7 @@ def test_every_route_about_an_evaluation_refuses_strangers(bare, cases):
     _score_for(bare, OWNER, OWNER, cases)
     checked = assert_refuses_strangers(bare, app, params=("candidate_id", "turn_id"))
     assert ("GET", "/v1/evaluations/{turn_id}/evidence") in checked
+    assert ("GET", "/v1/evaluations/{turn_id}/disputes") in checked
 
 
 def test_the_student_reads_their_own_and_nobody_elses(bare, cases):

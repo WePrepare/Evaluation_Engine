@@ -29,7 +29,8 @@ from .contracts import SCALE_MAX, SCALE_MIN, Rubric, RubricDimension
 
 #: 1.1.0 (2026-10-22): rule 7 — one question's several answers, scored as
 #: the understanding they show together, a correction named as one.
-PROMPT_VERSION = "m13-eval-1.1.0"
+#: 1.1.1 (2026-12-25): the word-count coverage is introduced as a word count.
+PROMPT_VERSION = "m13-eval-1.1.1"
 
 
 def _span_schema(artifact_ids: list[UUID]) -> dict:

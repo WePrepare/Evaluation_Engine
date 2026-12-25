@@ -132,6 +132,9 @@ class EvaluatorView(BaseModel):
     #: The NLI scaffold (§6.4 step 1), when it ran. Its presence is recorded
     #: on the evaluation as `scaffold_used`, because it changes the measurement.
     key_point_coverage: dict[str, float] | None = None
+    #: How that list was measured ("nli" or "lexical"), so the evaluator is told what the
+    #: numbers are: a share of matching words is not an opinion on meaning.
+    key_point_coverage_method: str = ""
 
     # DELIBERATELY ABSENT: candidate_id, name, gender-coded anything, profile,
     # theta, prior scores, interviewer reasoning, probe_intent, other turns,
@@ -243,6 +246,7 @@ def project_for_evaluator(
     code: str | None = None,
     canvas: str | None = None,
     key_point_coverage: dict[str, float] | None = None,
+    key_point_coverage_method: str = "",
 ) -> EvaluatorView:
     """Build the view. Keyword-only, so nothing is passed positionally by accident.
 
@@ -261,6 +265,7 @@ def project_for_evaluator(
         code=code if is_coding else None,
         canvas=canvas if is_design else None,
         key_point_coverage=key_point_coverage,
+        key_point_coverage_method=key_point_coverage_method,
     )
 
 

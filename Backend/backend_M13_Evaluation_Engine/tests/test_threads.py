@@ -116,4 +116,4 @@ def test_the_evaluator_is_told_how_to_read_several_answers():
     from backend_M13_Evaluation_Engine.schemas import PROMPT_VERSION
 
     assert "SEVERAL answers to the same question" in SYSTEM_PROMPT
-    assert PROMPT_VERSION == "m13-eval-1.1.0"
+    assert PROMPT_VERSION == "m13-eval-1.1.1"

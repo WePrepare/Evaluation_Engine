@@ -26,6 +26,7 @@ import { DeliverySection } from "./DeliverySection";
 import { DisputeDialog } from "./DisputeDialog";
 import { Judgement } from "./Judgement";
 import { KeyPointCoverage } from "./KeyPointCoverage";
+import { YourReports } from "./YourReports";
 import { Transcript } from "./Transcript";
 
 export function TurnPage() {
@@ -96,6 +97,10 @@ export function TurnPage() {
     drawer.artifacts.find((a) => a.artifact_type === "transcript") ?? drawer.artifacts[0];
   const dimensionsByKey = new Map(
     (rubric.data?.dimensions ?? []).map((dimension) => [dimension.key, dimension]),
+  );
+
+  const names = Object.fromEntries(
+    (rubric.data?.dimensions ?? []).map((dimension) => [dimension.key, dimension.name]),
   );
 
   return (
@@ -245,6 +250,8 @@ export function TurnPage() {
             </div>
           </Section>
 
+          <YourReports turnId={evalData.turn_id} names={names} />
+
           {devMode && <DeveloperPanel evaluation={evalData} />}
         </div>
       </div>
@@ -253,6 +260,7 @@ export function TurnPage() {
         <DisputeDialog
           evaluationId={evalData.id}
           dimensions={drawer.dimensions.map((d) => d.dimension_key)}
+          names={names}
           onClose={() => setDisputing(false)}
         />
       )}

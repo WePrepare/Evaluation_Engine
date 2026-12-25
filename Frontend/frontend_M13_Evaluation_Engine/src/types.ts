@@ -403,7 +403,27 @@ export interface Dispute {
   dimension_key: string | null;
   reason: string;
   note: string;
+  /** True when M04 took the request for a fresh question on the concept. */
+  retest_requested: boolean;
   created_at: string;
+}
+
+/** One report the student made about their own answer, and what came of it. */
+export interface TurnDispute {
+  id: string;
+  dimension_key: string | null;
+  reason: string;
+  note: string;
+  state: "open" | "upheld" | "rejected";
+  retest_requested: boolean;
+  resolution_note: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface TurnDisputes {
+  turn_id: string;
+  disputes: TurnDispute[];
 }
 
 export interface DisputeQueue {

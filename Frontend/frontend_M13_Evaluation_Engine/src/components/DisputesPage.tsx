@@ -11,8 +11,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { getSession } from "@ai/core";
-
 import { useDisputeQueue, useResolveDispute } from "../api";
 import { useDevMode } from "../ui/AppShell";
 import { Btn, Empty, Panel, Section, SkeletonRows, TextArea } from "../ui/primitives";
@@ -43,8 +41,6 @@ export function DisputesPage() {
   const resolve = useResolveDispute();
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  // The reviewer's own name to start with; they can change it.
-  const [resolvedBy, setResolvedBy] = useState(() => getSession()?.name ?? "");
   const devMode = useDevMode();
 
   if (queue.isLoading) return <SkeletonRows rows={4} />;
@@ -57,9 +53,8 @@ export function DisputesPage() {
       <header className="mb-8">
         <h1 className="text-title font-semibold text-ink">Disputes</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-          Every student who filed one was promised a person within two days, and a fresh question on
-          the topic either way. The fresh question is already scheduled for them, so this queue is only
-          about the person.
+          Every student who filed one was promised a person within two days. What you decide, and your
+          note, show on their answer's page.
         </p>
       </header>
 
@@ -92,6 +87,12 @@ export function DisputesPage() {
                   </span>
                 </div>
 
+                <p className="mt-1 text-xs text-ink-soft">
+                  {dispute.retest_requested
+                    ? "A fresh question on this topic is queued for them."
+                    : "No fresh question could be queued for this one."}
+                </p>
+
                 {devMode && <p className="provenance mt-1">evaluation {dispute.evaluation_id}</p>}
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -113,7 +114,7 @@ export function DisputesPage() {
                   <Btn
                     variant="secondary"
                     size="sm"
-                    onClick={() => setOpenId(openId === dispute.id ? null : dispute.id)}
+                    onClick={() => { setOpenId(openId === dispute.id ? null : dispute.id); setNote(""); }}
                   >
                     Resolve
                   </Btn>
@@ -123,20 +124,11 @@ export function DisputesPage() {
                   <div className="mt-3 space-y-3 border-t border-line pt-3">
                     <TextArea
                       label="What you found"
-                      hint="Recorded with the resolution. The student sees it."
+                      hint="The student reads this beside your decision."
                       rows={3}
                       value={note}
                       onChange={(event) => setNote(event.target.value)}
                     />
-                    <label className="block">
-                      <span className="rule-label">Your name</span>
-                      <input
-                        value={resolvedBy}
-                        onChange={(event) => setResolvedBy(event.target.value)}
-                        className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-brand-line"
-                        placeholder="Who reviewed this"
-                      />
-                    </label>
                     <div className="flex flex-wrap gap-2">
                       <Btn
                         variant="primary"
@@ -148,9 +140,8 @@ export function DisputesPage() {
                               disputeId: dispute.id,
                               upheld: true,
                               note,
-                              resolvedBy: resolvedBy || "unknown",
                             },
-                            { onSuccess: () => setOpenId(null) },
+                            { onSuccess: () => { setOpenId(null); setNote(""); } },
                           )
                         }
                       >
@@ -166,9 +157,8 @@ export function DisputesPage() {
                               disputeId: dispute.id,
                               upheld: false,
                               note,
-                              resolvedBy: resolvedBy || "unknown",
                             },
-                            { onSuccess: () => setOpenId(null) },
+                            { onSuccess: () => { setOpenId(null); setNote(""); } },
                           )
                         }
                       >
