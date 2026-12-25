@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+from ai_core import capacity
 from ai_core.db import create_all, engine
 from ai_core.modules_meta import ModuleStatus, module_status
 from ai_core.schema_repair import ensure_schema
@@ -73,6 +74,8 @@ async def lifespan(_app: FastAPI):
     # a caller; X-Role and X-Candidate-Id no longer do (FINDINGS B2). A deployment sets
     # AI_REQUIRE_SIGNED_IDENTITY=1 so a missing secret stops the boot, here, loudly.
     install_from_env()
+    # Requests here wait for a model. They wait in threads, so there must be enough of them.
+    capacity.install()
     load_keys()
     # create_all() makes missing TABLES and ignores existing ones, so a model
     # that gained a field leaves an older dev.db one column short and the next
