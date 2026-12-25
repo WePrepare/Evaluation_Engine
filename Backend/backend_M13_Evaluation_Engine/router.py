@@ -689,17 +689,20 @@ def create_dispute(
         note=request.note,
         dimension_key=request.dimension_key,
     )
+    # The half that matters: M04 owns the retest_queue row, so we ask it for
+    # one rather than reaching into another module's table.
+    retest = delivery.ask_for_retest(session, row, request.dimension_key)
     return {
         "dispute_id": str(dispute.id),
         "state": dispute.state,
-        # The half that matters: M04 owns the retest_queue row, so we ask for
-        # a dispute rather than reaching into another module's table.
-        "retest_url": emit_module.retest_url(
-            row.candidate_id, request.dimension_key or "unknown"
-        ),
+        # The concept M04 will ask again, or null when it was not asked.
+        "retest_concept": retest,
+        # Said only when it is true: M04 may be away, or the mark may name no concept.
         "student_message": (
             "Thanks. A human will look at this within 2 days, and I've scheduled a "
             "fresh question on this topic for your next session either way."
+            if retest
+            else "Thanks. A human will look at this within 2 days."
         ),
     }
 

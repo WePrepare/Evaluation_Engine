@@ -44,7 +44,7 @@ from ai_core.outbox import REJECTED, VOID, Channel, Outcome, Sweeper, post_json
 from sqlmodel import Session, select
 
 from . import emit as emit_module
-from .models import CoverageOutbox, ObservationOutbox
+from .models import CoverageOutbox, Evaluation, ObservationOutbox
 
 #: Seconds between sweeps. The sweep is the safety net: a fresh row goes out
 #: when the evaluation that wrote it calls `kick()`. `0` turns it off, which is
@@ -83,9 +83,42 @@ def _coverage(rows: list[CoverageOutbox]) -> Outcome:
     return post_json(
         url,
         dict(row.payload),
-        headers=identity_headers(row.candidate_id),
+        # Both, as above: with signed identity on, M02 believes the student named here only
+        # beside the platform's secret (2026-12-25: every score was refused with a 403).
+        headers={**emit_module.service_headers(), **identity_headers(row.candidate_id)},
         timeout=SEND_TIMEOUT_S,
     )
+
+
+#: A student is waiting on this one, unlike a sweep.
+RETEST_TIMEOUT_S = 3.0
+
+
+def ask_for_retest(
+    session: Session, evaluation: Evaluation, dimension_key: str | None
+) -> str | None:
+    """Ask M04 to queue a fresh question on what a disputed mark was about.
+
+    The dialog has always promised one, and nothing asked: the response carried a URL built from
+    the rubric dimension ("depth"), which is not a concept, and no caller used it (2026-12-25).
+
+    The concept is one this evaluation wrote to M04: from the disputed dimension when that
+    dimension moved one, else the heaviest. Returns it when M04 took the request, else None.
+    """
+    rows = session.exec(
+        select(ObservationOutbox).where(ObservationOutbox.evaluation_id == evaluation.id)
+    ).all()
+    named = [r for r in rows if r.payload.get("source_dimension_key") == dimension_key]
+    if not rows:
+        return None
+    row = max(named or rows, key=lambda r: (r.payload.get("concept_weight") or 0.0, r.concept_id))
+    outcome = post_json(
+        emit_module.retest_url(evaluation.candidate_id, row.concept_id),
+        {"reason": "The student disputed a mark on this concept."},
+        headers={**emit_module.service_headers(), **identity_headers(evaluation.candidate_id)},
+        timeout=RETEST_TIMEOUT_S,
+    )
+    return row.concept_id if outcome.ok else None
 
 
 def from_legacy(sender: LegacySender) -> Callable[[list[ObservationOutbox]], Outcome]:
@@ -146,6 +179,7 @@ def kick() -> None:
 
 __all__ = [
     "SWEEP_S",
+    "ask_for_retest",
     "channels",
     "coverage_channel",
     "from_legacy",

@@ -6,13 +6,13 @@
  * It does NOT change the score, and it does not pretend to. On success the
  * page is not refetched — a student who clicks and sees the same number
  * concludes the button is decorative. What they get instead is the backend's
- * own `student_message`, which promises a human within two days AND a fresh
- * question on the topic either way. That second half is the honest part: the
+ * own `student_message`, which promises a human within two days AND, when M04
+ * queued it, a fresh question on the topic either way. That second half is the honest part: the
  * dispute might not be upheld, and a re-test is still the fastest way to move
  * a wrong mastery estimate.
  *
- * The re-test itself is M04's to schedule. The response carries the URL M13
- * called; the queue row belongs to M04, because a module writing another
+ * The re-test itself is M04's to schedule. The response carries the concept M13
+ * asked about; the queue row belongs to M04, because a module writing another
  * module's table is how two sources of truth start.
  */
 

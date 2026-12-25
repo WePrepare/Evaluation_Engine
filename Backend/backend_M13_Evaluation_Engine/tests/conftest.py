@@ -22,12 +22,13 @@ os.environ["M13_OUTBOX_SWEEP_S"] = "0"
 
 import pytest
 from ai_core.db import get_session
+from ai_core.outbox import Outcome
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
+from backend_M13_Evaluation_Engine import delivery, rubrics
 from backend_M13_Evaluation_Engine import llm as llm_module
-from backend_M13_Evaluation_Engine import rubrics
 from backend_M13_Evaluation_Engine.adapters import FixtureQuestions, regression_cases
 from backend_M13_Evaluation_Engine.evidence import Artifact, ArtifactSet
 from backend_M13_Evaluation_Engine.llm import LLMResult
@@ -128,6 +129,15 @@ def _service_secret(monkeypatch):
     """A known platform secret, so no test reads or writes the developer's
     machine secret under their home directory (Platform_Core v0.12.0)."""
     monkeypatch.setenv("SERVICE_SECRET", "m13-test-secret")
+
+
+@pytest.fixture(autouse=True)
+def _no_network_delivery(monkeypatch):
+    """A dispute asks M04 for a retest while the student waits. Nobody answers here; a test that
+    wants to see what is sent puts its own `Wire` in this place."""
+    monkeypatch.setattr(
+        delivery, "post_json", lambda *a, **k: Outcome.unreachable("no network in tests")
+    )
 
 
 @pytest.fixture(autouse=True)

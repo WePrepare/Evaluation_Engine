@@ -388,7 +388,8 @@ export interface DrainResult {
 export interface DisputeOpened {
   dispute_id: string;
   state: string;
-  retest_url: string;
+  /** The concept M04 will ask about again; null when no re-test was queued. */
+  retest_concept: string | null;
   student_message: string;
 }
 
