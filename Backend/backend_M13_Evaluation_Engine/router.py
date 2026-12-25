@@ -303,6 +303,14 @@ def create_evaluation(
         return _evaluate_and_save(request, session, viva_key)
 
 
+#: What a caller reads when no model could be asked. True of each cause: a busy or
+#: used-up free limit, a missing or refused key, an outage.
+NOT_MARKED_YET = (
+    "The marking service can't reach its AI model right now, so nothing was marked or saved. "
+    "Try again in a few minutes."
+)
+
+
 def _require_viva_service_key(presented: str) -> str:
     """Viva scoring is for M09 only: the configured service key, or a 403."""
     key = os.environ.get("M09_M13_SERVICE_KEY")
@@ -441,9 +449,11 @@ def _evaluate_and_save(
     except rubrics.RubricError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    if evaluation.status == EvaluationStatus.failed:
+        # Until 2026-12-25 this was saved as an empty marking and answered 200, so M06 took
+        # the answer off its queue and it was never marked. A 503 keeps it on the queue.
+        raise HTTPException(status_code=503, detail=NOT_MARKED_YET)
     if viva_evaluation_id is not None:
-        if evaluation.status == EvaluationStatus.failed:
-            return evaluation
         evaluation.id = viva_evaluation_id
     try:
         store.save_evaluation(

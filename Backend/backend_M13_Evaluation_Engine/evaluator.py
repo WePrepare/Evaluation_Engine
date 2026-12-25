@@ -346,6 +346,7 @@ def evaluate_once(
 
         if not result.ok or result.data is None:
             output.dropped_reason = result.reason or "no_response"
+            output.unreached = result.unreached
             return output
 
         scores, failures, flags = _parse_scores(result.data, request)

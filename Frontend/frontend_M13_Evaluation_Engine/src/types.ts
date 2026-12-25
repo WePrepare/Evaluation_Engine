@@ -117,6 +117,8 @@ export interface EvaluatorOutput {
   latency_ms: number;
   tokens: TokenUsage;
   dropped_reason: string | null;
+  /** Dropped because no model could be asked, not for what it said. */
+  unreached?: boolean;
 }
 
 export interface DeliveryAssessment {

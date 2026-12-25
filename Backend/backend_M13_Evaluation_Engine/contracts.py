@@ -281,6 +281,8 @@ class EvaluatorOutput(BaseModel):
     tokens: TokenUsage = Field(default_factory=TokenUsage)
     #: Set when the evaluator was dropped after retries (§6.3).
     dropped_reason: str | None = None
+    #: Dropped because no model could be asked (`LLMResult.unreached`), not for what it said.
+    unreached: bool = False
 
     @property
     def ok(self) -> bool:

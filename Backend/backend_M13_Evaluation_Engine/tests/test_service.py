@@ -156,7 +156,7 @@ def test_no_api_key_does_not_crash_the_turn(turn):
     from backend_M13_Evaluation_Engine.llm import NullLLM
 
     evaluation = evaluate_turn(turn, llm=NullLLM())
-    assert evaluation.status is EvaluationStatus.needs_human_review
+    assert evaluation.status is EvaluationStatus.failed  # not a marking: nobody read the answer
     assert evaluation.evaluators[0].dropped_reason == "no_api_key"
 
 
