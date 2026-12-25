@@ -17,6 +17,8 @@ import uuid
 
 import pytest
 from ai_core import outbox as core_outbox
+from ai_core import signed_identity
+from ai_core.identity import may_see
 from ai_core.outbox import Outcome, Sweeper
 from sqlmodel import Session, select
 
@@ -137,11 +139,61 @@ def test_one_sweep_delivers_everything_owed(engine, session, saved, wire):
 
 def test_the_ledger_write_is_made_as_the_student(engine, saved, wire):
     """M02's ledger is candidate-scoped and guarded. M13 forwards the student,
-    exactly as M06 does when it writes the same ledger — no service role."""
+    exactly as M06 does when it writes the same ledger — no service role. With
+    signed identity on, M02 believes that only beside the platform's secret."""
     _sweeper(engine).sweep_once()
 
     (m02,) = wire.to("/coverage/")
-    assert m02["headers"] == {"X-Role": "student", "X-Candidate-Id": str(saved.candidate_id)}
+    assert m02["headers"] == {
+        "X-Role": "student",
+        "X-Candidate-Id": str(saved.candidate_id),
+        "X-Service-Secret": "m13-test-secret",
+    }
+    resolve = signed_identity.make_resolver("s" * 32)
+    assert may_see(resolve(m02["headers"]), str(saved.candidate_id))
+
+
+# ─────────────────────────────────────────────────────────────────────────
+#  A dispute's fresh question
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def _dispute(client, evaluation, dimension_key=None):
+    return client.post(
+        f"/v1/evaluations/{evaluation.id}/dispute",
+        json={"reason": "too_harsh", "note": "", "dimension_key": dimension_key},
+    ).json()
+
+
+def test_a_dispute_asks_m04_for_a_fresh_question_on_the_concept(client, session, saved, wire):
+    """The dialog promised one and nobody asked for it (2026-12-25)."""
+    concepts = {r.concept_id for r in _rows(session, ObservationOutbox)}
+    body = _dispute(client, saved, "depth")
+
+    (sent,) = wire.to("/dispute")
+    assert body["retest_concept"] in concepts
+    assert sent["url"].endswith(
+        f"/v1/candidates/{saved.candidate_id}/mastery/{body['retest_concept']}/dispute"
+    )
+    assert sent["headers"]["X-Candidate-Id"] == str(saved.candidate_id)
+    assert sent["headers"]["X-Service-Secret"] == "m13-test-secret"
+    assert "fresh question" in body["student_message"]
+
+
+def test_the_fresh_question_is_promised_only_when_m04_took_it(client, session, saved, wire):
+    wire.outcome = Outcome.unreachable("ConnectionRefusedError")
+    body = _dispute(client, saved)
+    assert body["retest_concept"] is None
+    assert body["student_message"] == "Thanks. A human will look at this within 2 days."
+    assert body["state"] == "open", "the dispute itself is kept either way"
+
+
+def test_a_mark_about_no_concept_asks_for_nothing(client, session, saved, wire):
+    for row in _rows(session, ObservationOutbox):
+        session.delete(row)
+    session.commit()
+    body = _dispute(client, saved)
+    assert wire.to("/dispute") == [] and body["retest_concept"] is None
 
 
 def test_observations_carry_the_secret_under_the_platforms_name(engine, saved, wire, monkeypatch):
