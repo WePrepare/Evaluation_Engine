@@ -73,6 +73,15 @@ def _retry_after(exc: Any) -> float | None:
     return None
 
 
+def _worth_another_try(status: int | None) -> bool:
+    """Whether a refused call may succeed later unchanged. None means nobody answered.
+
+    401 and 403 are a key, which a person replaces. 413 is not here: Groq says it of a
+    request larger than a whole minute's allowance, and waiting does not make it smaller.
+    """
+    return status is None or status in (401, 403, 408, 429) or status >= 500
+
+
 class ScoreGrade(StrEnum):
     """What a score produced by this provider is fit for.
 
@@ -209,6 +218,9 @@ class LLMResult:
     cached_in: int = 0
     cache_write: int = 0
     latency_ms: int = 0
+    #: Nobody read the request: no key, a used-up limit, an outage. The same call may
+    #: work later, which is not true of an answer that was read and came back unusable.
+    unreached: bool = False
 
     @property
     def cost_inr(self) -> float:
@@ -239,7 +251,7 @@ class NullLLM:
         if not self._warned:
             log.info("no ANTHROPIC_API_KEY — evaluation is unavailable; everything else runs")
             self._warned = True
-        return LLMResult(ok=False, job=job, reason="no_api_key")
+        return LLMResult(ok=False, job=job, reason="no_api_key", unreached=True)
 
 
 @dataclass
@@ -283,7 +295,13 @@ class AnthropicLLM:
             )
         except Exception as exc:  # transport, auth, validation
             log.warning("llm call failed job=%s model=%s: %s", job, model, exc)
-            return LLMResult(ok=False, job=job, model=model, reason=f"error:{type(exc).__name__}")
+            return LLMResult(
+                ok=False,
+                job=job,
+                model=model,
+                reason=f"error:{type(exc).__name__}",
+                unreached=_worth_another_try(getattr(exc, "status_code", None)),
+            )
 
         latency_ms = int((time.monotonic() - started) * 1000)
 
@@ -469,6 +487,7 @@ class OpenAICompatLLM:
                     if student_keys.acting()
                     else "no keys configured"
                 )
+                result.unreached = True
                 return result
 
             request = urllib.request.Request(
@@ -488,6 +507,7 @@ class OpenAICompatLLM:
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", errors="replace")[:200]
                 result.reason = f"http_{exc.code} ({keys_module.redact(api_key)}): {detail}"
+                result.unreached = _worth_another_try(exc.code)
                 if student_keys.note_refusal(exc.code, detail, api_key) is not None:
                     # Their day is used up or their key is not valid. Waiting 20 s and
                     # asking twice more would hold this worker for the same answer.
@@ -507,10 +527,12 @@ class OpenAICompatLLM:
                     time.sleep(wait)
             except Exception as exc:  # noqa: BLE001 — an outage must not become ours
                 result.reason = f"{type(exc).__name__}: {exc}"
+                result.unreached = True
                 result.latency_ms = int((time.monotonic() - started) * 1000)
                 return result
         else:  # pragma: no cover — the loop always breaks or returns
             return result
+        result.unreached = False  # an earlier attempt may have been refused; this one was read
 
         result.latency_ms = int((time.monotonic() - started) * 1000)
         usage = payload.get("usage") or {}
@@ -600,10 +622,16 @@ class PooledLLM:
                 if first is not None:
                     result.reason = f"failover from {first.model}: {first.reason[:80]}"
                 return result
-            first = first or result
+            if first is None:
+                first = result
+            else:
+                # One provider that may answer later is enough to be worth asking again.
+                first.unreached = first.unreached or result.unreached
             if offset < count - 1:
                 log.warning("llm failover %s -> next: %s", provider.name, result.reason[:120])
-        return first or LLMResult(ok=False, job=job, reason="no providers configured")
+        return first or LLMResult(
+            ok=False, job=job, reason="no providers configured", unreached=True
+        )
 
 
 def grade_of(llm: LLM) -> ScoreGrade:

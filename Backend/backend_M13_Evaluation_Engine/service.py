@@ -225,7 +225,11 @@ def evaluate_turn(
     apply_hint_credit(scores, active_rubric, turn.hint_level_used + turn.prompts_used)
     calibrate(scores, round_type=round_type, ensemble_config=config.name, lookup=lookup)
 
-    if not scores:
+    if not scores and any(o.unreached for o in result.outputs):
+        # Nobody marked it: no key, a used-up limit, an outage. Not a judgement to keep,
+        # and not a person's to review. The route saves nothing and asks to be asked again.
+        status = EvaluationStatus.failed
+    elif not scores:
         status = EvaluationStatus.needs_human_review
     elif len(scores) < len(active_rubric.applicable({"round_type": round_type})):
         status = EvaluationStatus.needs_human_review

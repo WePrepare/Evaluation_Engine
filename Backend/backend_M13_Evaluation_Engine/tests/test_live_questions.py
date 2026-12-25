@@ -192,12 +192,9 @@ def test_scoring_a_live_m05_turn_end_to_end(client, wire):
                 "round_type": "dsa_verbal",
             },
         )
-        assert response.status_code == 200, response.text
-        body = response.json()
-        assert body["turn_id"]
-        # No key was configured, so the honest outcome is a review flag rather
-        # than a fabricated score — and it got that far, which is the point.
-        assert body["status"] in ("complete", "needs_human_review")
+        # No key was configured: the question was found (it is not a 404), nobody could mark
+        # the answer, and M06 is told to ask again rather than handed an empty marking.
+        assert response.status_code == 503, response.text
     finally:
         adapters.set_questions(None)
 
